@@ -41,7 +41,9 @@ const today = () => {
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authMode, setAuthMode] = useState<
+    "login" | "signup" | "forgot-password" | "reset-password"
+  >("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -94,10 +96,14 @@ export default function Home() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         setSession(nextSession);
         setMessage("");
         setError("");
+
+        if (event === "PASSWORD_RECOVERY") {
+          setAuthMode("reset-password");
+        }
       }
     );
 
@@ -351,6 +357,44 @@ export default function Home() {
     setError("");
     setMessage("");
 
+    if (authMode === "forgot-password") {
+      const { error: resetRequestError } =
+        await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/`,
+        });
+
+      if (resetRequestError) {
+        setError(resetRequestError.message);
+      } else {
+        // This wording is intentionally neutral to avoid revealing whether an
+        // email address has a registered account.
+        setMessage(
+          "Jika email terdaftar, tautan untuk mengatur ulang kata sandi telah dikirim. Periksa inbox dan folder spam."
+        );
+      }
+
+      setLoading(false);
+      return;
+    }
+
+    if (authMode === "reset-password") {
+      const { error: updatePasswordError } = await supabase.auth.updateUser({
+        password,
+      });
+
+      if (updatePasswordError) {
+        setError(updatePasswordError.message);
+      } else {
+        setPassword("");
+        await supabase.auth.signOut();
+        setAuthMode("login");
+        setMessage("Kata sandi berhasil diperbarui. Silakan masuk kembali.");
+      }
+
+      setLoading(false);
+      return;
+    }
+
     const result =
       authMode === "signup"
         ? await supabase.auth.signUp({
@@ -363,7 +407,12 @@ export default function Home() {
           });
 
     if (result.error) {
-      setError(result.error.message);
+      setError(
+        authMode === "login" &&
+          result.error.message.toLowerCase() === "invalid login credentials"
+          ? "Email atau kata sandi salah. Lupa password? Silahkan klik tombol lupa password."
+          : result.error.message
+      );
     } else if (authMode === "signup" && !result.data.session) {
       setMessage(
         "Akun dibuat. Periksa email untuk konfirmasi jika konfirmasi email diaktifkan di Supabase."
@@ -586,7 +635,7 @@ export default function Home() {
         <div className="center-state">
           <span className="spinner" /> Memuat sesi…
         </div>
-      ) : !session ? (
+      ) : !session || authMode === "reset-password" ? (
         <section className="auth-layout">
           <div className="intro-panel">
             <p className="eyebrow">CATAT • PANTAU • EVALUASI</p>
@@ -612,44 +661,60 @@ export default function Home() {
           <div className="auth-card">
             <div className="auth-heading">
               <h2>
-                {authMode === "login" ? "Selamat datang" : "Buat akun"}
+                {authMode === "login"
+                  ? "Selamat datang"
+                  : authMode === "signup"
+                    ? "Buat akun"
+                    : authMode === "forgot-password"
+                      ? "Lupa kata sandi"
+                      : "Atur kata sandi baru"}
               </h2>
               <p>
                 {authMode === "login"
                   ? "Masuk untuk melihat catatan keuangan Anda."
-                  : "Daftar menggunakan email dan kata sandi."}
+                  : authMode === "signup"
+                    ? "Daftar menggunakan email dan kata sandi."
+                    : authMode === "forgot-password"
+                      ? "Masukkan email Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi."
+                      : "Masukkan kata sandi baru untuk akun Anda."}
               </p>
             </div>
 
             <form onSubmit={handleAuth} className="stack-form">
-              <label>
-                Email
-                <input
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                />
-              </label>
+              {authMode !== "reset-password" && (
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nama@email.com"
+                  />
+                </label>
+              )}
 
-              <label>
-                Kata sandi
-                <input
-                  type="password"
-                  autoComplete={
-                    authMode === "login"
-                      ? "current-password"
-                      : "new-password"
-                  }
-                  minLength={6}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
-                />
-              </label>
+              {authMode !== "forgot-password" && (
+                <label>
+                  {authMode === "reset-password"
+                    ? "Kata sandi baru"
+                    : "Kata sandi"}
+                  <input
+                    type="password"
+                    autoComplete={
+                      authMode === "login"
+                        ? "current-password"
+                        : "new-password"
+                    }
+                    minLength={6}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                  />
+                </label>
+              )}
 
               {error && <p className="notice error">{error}</p>}
               {message && <p className="notice success">{message}</p>}
@@ -663,24 +728,67 @@ export default function Home() {
                   ? "Memproses…"
                   : authMode === "login"
                     ? "Masuk"
-                    : "Buat akun"}
+                    : authMode === "signup"
+                      ? "Buat akun"
+                      : authMode === "forgot-password"
+                        ? "Kirim tautan reset"
+                        : "Simpan kata sandi baru"}
               </button>
             </form>
 
-            <p className="auth-switch">
-              {authMode === "login"
-                ? "Belum punya akun?"
-                : "Sudah punya akun?"}{" "}
-              <button
-                onClick={() => {
-                  setAuthMode(authMode === "login" ? "signup" : "login");
-                  setError("");
-                  setMessage("");
-                }}
-              >
-                {authMode === "login" ? "Daftar" : "Masuk"}
-              </button>
-            </p>
+            {authMode === "login" ? (
+              <>
+                <p className="auth-switch">
+                  <button
+                    onClick={() => {
+                      setAuthMode("forgot-password");
+                      setError("");
+                      setMessage("");
+                    }}
+                  >
+                    Lupa password?
+                  </button>
+                </p>
+                <p className="auth-switch">
+                  Belum punya akun?{" "}
+                  <button
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setError("");
+                      setMessage("");
+                    }}
+                  >
+                    Daftar
+                  </button>
+                </p>
+              </>
+            ) : authMode === "signup" ? (
+              <p className="auth-switch">
+                Sudah punya akun?{" "}
+                <button
+                  onClick={() => {
+                    setAuthMode("login");
+                    setError("");
+                    setMessage("");
+                  }}
+                >
+                  Masuk
+                </button>
+              </p>
+            ) : authMode === "forgot-password" ? (
+              <p className="auth-switch">
+                Ingat kata sandi Anda?{" "}
+                <button
+                  onClick={() => {
+                    setAuthMode("login");
+                    setError("");
+                    setMessage("");
+                  }}
+                >
+                  Kembali ke masuk
+                </button>
+              </p>
+            ) : null}
           </div>
         </section>
       ) : (
