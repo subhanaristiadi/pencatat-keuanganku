@@ -10,7 +10,17 @@
 
 ### Authentication
 
-Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confirm email** aktif, pendaftaran dapat memerlukan klik tautan konfirmasi sebelum sesi login tersedia. Untuk deployment, atur Site URL dan Redirect URLs agar sesuai dengan domain produksi dan lokal yang digunakan.
+Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confirm email** aktif, pendaftaran dapat memerlukan klik tautan konfirmasi sebelum sesi login tersedia.
+
+### Reset kata sandi dan URL redirect
+
+Fitur **Lupa password** mengirim email reset melalui Supabase dan mengarahkan pengguna kembali ke aplikasi untuk memilih kata sandi baru. Konfigurasikan berikut pada **Authentication → URL Configuration** sebelum pengujian:
+
+- **Site URL**: URL utama aplikasi. Untuk production saat ini: `https://n8n-finance-tracker.vercel.app`.
+- **Redirect URLs**: tambahkan `https://n8n-finance-tracker.vercel.app/`.
+- Untuk development lokal, tambahkan `http://localhost:3000/` pada **Redirect URLs**.
+
+Pastikan provider Email aktif. Email memakai template **Reset Password** bawaan Supabase atau template kustom yang tetap menyertakan tautan konfirmasi/reset. Permintaan reset tidak memberi tahu pengguna apakah alamat email terdaftar, untuk mencegah enumerasi akun.
 
 ## 2. Environment lokal
 
@@ -37,6 +47,11 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Halaman menampilkan panduan setup jika environment Supabase belum diisi.
 - [ ] Pengguna dapat mendaftar dan masuk.
 - [ ] Pesan konfirmasi email ditampilkan jika Supabase belum langsung membuat sesi.
+- [ ] Ketika kredensial login salah, pesan menyarankan pengguna memilih tombol **Lupa password?**.
+- [ ] Tombol **Lupa password?** menerima alamat email dan menampilkan pesan sukses yang netral.
+- [ ] Email reset diterima oleh akun uji dan tautannya mengarah kembali ke domain aplikasi yang dikonfigurasi.
+- [ ] Setelah membuka tautan reset, pengguna dapat menyimpan kata sandi baru dan masuk menggunakan kata sandi tersebut.
+- [ ] Tautan reset tidak dapat digunakan kembali setelah kata sandi berhasil diubah.
 - [ ] Pengeluaran dapat disimpan dengan tanggal, jumlah, deskripsi, dan kategori yang valid.
 - [ ] Pemasukan dapat disimpan.
 - [ ] Jumlah nol atau negatif ditolak oleh UI dan database.
@@ -67,7 +82,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 1. Import repository GitHub ke Vercel.
 2. Tambahkan environment variables yang sama pada project Vercel.
 3. Deploy dan periksa build log.
-4. Atur URL auth di Supabase untuk domain Vercel yang digunakan.
+4. Atur **Site URL** dan **Redirect URLs** di Supabase untuk domain Vercel yang digunakan, termasuk URL yang dipakai oleh fitur reset kata sandi.
 5. Jalankan checklist pengujian pada domain deployment, bukan hanya di localhost.
 
 ## Catatan implementasi

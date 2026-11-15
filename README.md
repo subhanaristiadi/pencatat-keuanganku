@@ -5,6 +5,7 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 ## Fitur aplikasi
 
 - Daftar akun dan login dengan email/password melalui Supabase Auth.
+- Reset kata sandi melalui tautan aman yang dikirim ke email pengguna.
 - Tambah transaksi pemasukan atau pengeluaran.
 - Kategori tertutup: `Makanan`, `Transport`, `Belanja`, `Tagihan`, `Gaji`, `Lainnya`.
 - Saldo awal bulanan yang dapat diisi manual atau diambil dari saldo akhir bulan sebelumnya.
@@ -57,8 +58,22 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 1. Import repository ini ke Vercel.
 2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada Environment Variables Vercel untuk environment yang digunakan.
 3. Deploy. Setelah perubahan environment variables, lakukan redeploy.
-4. Pada Supabase Auth URL Configuration, atur Site URL ke domain deployment dan tambahkan URL callback/redirect yang sesuai bila diperlukan.
-5. Uji daftar akun, login, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), dan akses dari perangkat/browser lain.
+4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://n8n-finance-tracker.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
+5. Uji daftar akun, login, **Lupa password**, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), dan akses dari perangkat/browser lain.
+
+## Reset kata sandi
+
+Pada layar masuk, pengguna dapat memilih **Lupa password?**, memasukkan alamat email, lalu aplikasi meminta Supabase mengirimkan email berisi tautan reset. Pesan setelah permintaan dibuat netral agar aplikasi tidak mengungkap apakah sebuah alamat email terdaftar.
+
+Saat tautan dibuka, pengguna kembali ke aplikasi untuk membuat kata sandi baru. Aplikasi kemudian mengeluarkan sesi reset dan meminta pengguna masuk dengan kata sandi baru.
+
+Sebelum fitur digunakan di production, pastikan konfigurasi berikut sudah disimpan di **Supabase Dashboard → Authentication → URL Configuration**:
+
+- **Site URL**: domain production aplikasi, misalnya `https://n8n-finance-tracker.vercel.app`.
+- **Redirect URLs**: `https://n8n-finance-tracker.vercel.app/`.
+- Untuk pengujian lokal, tambahkan `http://localhost:3000/` pada **Redirect URLs**.
+
+Email reset menggunakan template **Reset Password** dan pengirim email yang dikonfigurasi pada Supabase Authentication. Periksa folder spam bila email belum terlihat.
 
 ## Skema database
 
