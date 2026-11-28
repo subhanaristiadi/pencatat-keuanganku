@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Catatan Keuangan",
+  title: "Pencatat Keuanganku",
   description: "Catat pemasukan dan pengeluaran secara sederhana."
 };
 

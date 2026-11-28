@@ -1,4 +1,4 @@
-# Catatan Keuangan
+# Pencatat Keuanganku
 
 Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js, Supabase Auth, dan Supabase PostgreSQL**. Data disimpan online dan dapat diakses dari perangkat berbeda setelah masuk menggunakan akun yang sama.
 
@@ -30,8 +30,8 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 1. Clone repository dan masuk ke folder project:
 
    ```bash
-   git clone https://github.com/subhanaristiadi/n8n-finance-tracker.git
-   cd n8n-finance-tracker
+   git clone https://github.com/subhanaristiadi/pencatat-keuanganku.git
+   cd pencatat-keuanganku
    npm install
    ```
 
@@ -58,7 +58,7 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 1. Import repository ini ke Vercel.
 2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada Environment Variables Vercel untuk environment yang digunakan.
 3. Deploy. Setelah perubahan environment variables, lakukan redeploy.
-4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://n8n-finance-tracker.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
+4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
 5. Uji daftar akun, login, **Lupa password**, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), dan akses dari perangkat/browser lain.
 
 ## Reset kata sandi
@@ -69,8 +69,8 @@ Saat tautan dibuka, pengguna kembali ke aplikasi untuk membuat kata sandi baru. 
 
 Sebelum fitur digunakan di production, pastikan konfigurasi berikut sudah disimpan di **Supabase Dashboard → Authentication → URL Configuration**:
 
-- **Site URL**: domain production aplikasi, misalnya `https://n8n-finance-tracker.vercel.app`.
-- **Redirect URLs**: `https://n8n-finance-tracker.vercel.app/`.
+- **Site URL**: domain production aplikasi, misalnya `https://pencatat-keuanganku.vercel.app`.
+- **Redirect URLs**: `https://pencatat-keuanganku.vercel.app/`.
 - Untuk pengujian lokal, tambahkan `http://localhost:3000/` pada **Redirect URLs**.
 
 Email reset menggunakan template **Reset Password** dan pengirim email yang dikonfigurasi pada Supabase Authentication. Periksa folder spam bila email belum terlihat.

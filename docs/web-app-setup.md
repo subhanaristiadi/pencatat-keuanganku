@@ -16,8 +16,8 @@ Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confir
 
 Fitur **Lupa password** mengirim email reset melalui Supabase dan mengarahkan pengguna kembali ke aplikasi untuk memilih kata sandi baru. Konfigurasikan berikut pada **Authentication → URL Configuration** sebelum pengujian:
 
-- **Site URL**: URL utama aplikasi. Untuk production saat ini: `https://n8n-finance-tracker.vercel.app`.
-- **Redirect URLs**: tambahkan `https://n8n-finance-tracker.vercel.app/`.
+- **Site URL**: URL utama aplikasi. Untuk production saat ini: `https://pencatat-keuanganku.vercel.app`.
+- **Redirect URLs**: tambahkan `https://pencatat-keuanganku.vercel.app/`.
 - Untuk development lokal, tambahkan `http://localhost:3000/` pada **Redirect URLs**.
 
 Pastikan provider Email aktif. Email memakai template **Reset Password** bawaan Supabase atau template kustom yang tetap menyertakan tautan konfirmasi/reset. Permintaan reset tidak memberi tahu pengguna apakah alamat email terdaftar, untuk mencegah enumerasi akun.

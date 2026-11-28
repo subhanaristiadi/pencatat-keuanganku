@@ -578,12 +578,12 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <Link className="brand" href="/" aria-label="Catatan Keuangan">
+        <Link className="brand" href="/" aria-label="Pencatat Keuanganku">
           <span className="brand-mark">
             <Wallet size={21} />
           </span>
           <span>
-            <strong>Catatan Keuangan</strong>
+            <strong>Pencatat Keuanganku</strong>
             <small>Keuangan lebih teratur</small>
           </span>
         </Link>
@@ -1208,7 +1208,7 @@ export default function Home() {
           </section>
 
           <footer className="app-footer">
-            Catatan Keuangan <span>·</span> Data Anda disimpan di Supabase
+            Pencatat Keuanganku <span>·</span> Data Anda disimpan di Supabase
           </footer>
         </>
       )}
