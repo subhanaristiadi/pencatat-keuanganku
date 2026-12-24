@@ -47,6 +47,8 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Halaman menampilkan panduan setup jika environment Supabase belum diisi.
 - [ ] Pengguna dapat mendaftar dan masuk.
 - [ ] Pesan konfirmasi email ditampilkan jika Supabase belum langsung membuat sesi.
+- [ ] Header menampilkan logo Tunas Koin dan wordmark "Pencatat Keuanganku" di desktop dan ponsel.
+- [ ] Tab browser menampilkan favicon Tunas Koin dari `/icon.svg`.
 - [ ] Ketika kredensial login salah, pesan menyarankan pengguna memilih tombol **Lupa password?**.
 - [ ] Tombol **Lupa password?** menerima alamat email dan menampilkan pesan sukses yang netral.
 - [ ] Email reset diterima oleh akun uji dan tautannya mengarah kembali ke domain aplikasi yang dikonfigurasi.
@@ -97,3 +99,4 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Update transaksi dilakukan dari browser menggunakan Supabase client yang memakai sesi pengguna. Keberhasilan update bergantung pada autentikasi, privilege tabel, dan RLS `UPDATE` yang benar pada project Supabase aktif.
 - Verifikasi pengguna bahwa sinkronisasi hasil edit sudah berjalan baik di Supabase; checklist tetap perlu dijalankan kembali setelah perubahan kode atau konfigurasi.
 - Source sudah ditambahkan ke repository, tetapi build dan uji integrasi perlu dijalankan setelah clone pada environment yang memiliki Node.js dan project Supabase.
+- Logo Tunas Koin berada di `app/brand-mark.tsx` (mark header) serta `app/icon.svg` dan `app/apple-icon.png` (favicon/app icon). Mark memakai `currentColor` sehingga mengikuti warna teks `.brand-mark`; latarnya mengikuti variabel `--button-bg` (`#176b55` pada mode terang, `#21795e` pada mode gelap).

@@ -16,6 +16,15 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Row Level Security (RLS) agar pengguna hanya dapat membaca dan mengelola transaksinya sendiri.
 - Layout responsif untuk desktop dan ponsel.
 
+## Logo
+
+Logo aplikasi adalah **Tunas Koin**: koin dengan tunas dua daun yang tumbuh dari atasnya. Mark digambar putih di atas kotak hijau membulat untuk menggambarkan keuangan yang tumbuh dan teratur.
+
+- Mark header: `app/brand-mark.tsx` (SVG inline, memakai `currentColor`).
+- Favicon/app icon: `app/icon.svg` dan `app/apple-icon.png` (180x180).
+- Warna: hijau `#176b55` (mode terang) atau `#21795e` (mode gelap) dengan glyph putih.
+- Saat mengubah mark, periksa tampilan di kotak header 43px (39px di ponsel) dan favicon 16px.
+
 ## Teknologi
 
 - Next.js 15 + React 19 + TypeScript
@@ -105,6 +114,9 @@ Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Sal
 
 ```text
 app/                 UI dashboard, autentikasi, transaksi
+app/brand-mark.tsx   Mark logo Tunas Koin untuk header
+app/icon.svg         Favicon Tunas Koin
+app/apple-icon.png   App icon iOS 180x180
 lib/                 Supabase client dan tipe data
 supabase/schema.sql  Skema tabel, constraints, index, RLS
 docs/                Dokumentasi workflow dan testing

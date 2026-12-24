@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import Link from "next/link";
+import BrandMark from "./brand-mark";
+import ThemeToggle from "./theme-toggle";
 import {
   CATEGORIES,
   Transaction,
@@ -580,7 +582,7 @@ export default function Home() {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Pencatat Keuanganku">
           <span className="brand-mark">
-            <Wallet size={21} />
+            <BrandMark size={28} />
           </span>
           <span>
             <strong>Pencatat Keuanganku</strong>
@@ -588,19 +590,22 @@ export default function Home() {
           </span>
         </Link>
 
-        {session && (
-          <div className="account">
-            <span className="user-email">{session.user.email}</span>
-            <button
-              className="icon-button"
-              onClick={handleLogout}
-              title="Keluar"
-              aria-label="Keluar"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        )}
+        <div className="account">
+          <ThemeToggle />
+          {session && (
+            <>
+              <span className="user-email">{session.user.email}</span>
+              <button
+                className="icon-button"
+                onClick={handleLogout}
+                title="Keluar"
+                aria-label="Keluar"
+              >
+                <LogOut size={18} />
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       {!isSupabaseConfigured ? (
