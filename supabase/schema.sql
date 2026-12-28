@@ -232,16 +232,20 @@ end;
 $$;
 
 -- Menyelesaikan tautan sekali pakai dari /start <token>.
--- Mengembalikan user_id pemilik tautan, atau kosong jika token tidak valid,
--- sudah dipakai, atau kedaluwarsa. Chat yang sudah tertaut ke akun lain akan
--- memicu unique violation dan seluruh transaksi di-rollback.
-create or replace function public.telegram_link_complete(
+-- Mengembalikan linked_user_id pemilik tautan, atau kosong jika token tidak
+-- valid, sudah dipakai, atau kedaluwarsa. Chat yang sudah tertaut ke akun lain
+-- akan memicu unique violation dan seluruh transaksi di-rollback.
+--
+-- Nama kolom hasil sengaja linked_user_id agar tidak bentrok dengan kolom
+-- user_id di dalam body PL/pgSQL (error 42702: column reference is ambiguous).
+drop function if exists public.telegram_link_complete(text, text, text, text);
+create function public.telegram_link_complete(
   p_token_hash text,
   p_chat_id text,
   p_username text,
   p_first_name text
 )
-returns table (user_id uuid)
+returns table (linked_user_id uuid)
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -252,10 +256,10 @@ declare
   v_username text;
   v_first_name text;
 begin
-  select *
+  select r.*
     into v_request
-    from public.telegram_link_requests
-   where token_hash = p_token_hash
+    from public.telegram_link_requests as r
+   where r.token_hash = p_token_hash
    for update;
 
   if not found or v_request.used_at is not null or v_request.expires_at <= now() then
@@ -266,7 +270,7 @@ begin
   v_username := nullif(left(btrim(coalesce(p_username, '')), 64), '');
   v_first_name := nullif(left(btrim(coalesce(p_first_name, '')), 255), '');
 
-  insert into public.telegram_links (
+  insert into public.telegram_links as l (
     user_id,
     telegram_chat_id,
     telegram_username,
@@ -289,14 +293,14 @@ begin
         linked_at = now(),
         updated_at = now();
 
-  update public.telegram_link_requests
+  update public.telegram_link_requests as r
      set used_at = now()
-   where id = v_request.id;
+   where r.id = v_request.id;
 
-  delete from public.telegram_link_requests
-   where public.telegram_link_requests.user_id = v_user_id
-     and public.telegram_link_requests.id <> v_request.id
-     and public.telegram_link_requests.used_at is null;
+  delete from public.telegram_link_requests as r
+   where r.user_id = v_user_id
+     and r.id <> v_request.id
+     and r.used_at is null;
 
   return query select v_user_id;
 end;
