@@ -112,3 +112,338 @@ revoke all on function public.get_monthly_transaction_summary(date) from anon;
 grant execute on function public.get_monthly_transaction_summary(date) to authenticated;
 
 -- Jangan menonaktifkan RLS dan jangan menaruh service_role key di frontend.
+
+-- ============================================================================
+-- Integrasi Telegram
+-- Tabel di bawah hanya diakses oleh route server (service_role).
+-- Tidak ada policy untuk anon/authenticated; akses langsung dari browser ditolak.
+-- ============================================================================
+
+create table if not exists public.telegram_links (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  telegram_chat_id text not null unique check (char_length(telegram_chat_id) between 1 and 32),
+  telegram_username text check (telegram_username is null or char_length(telegram_username) <= 64),
+  telegram_first_name text check (telegram_first_name is null or char_length(telegram_first_name) <= 255),
+  linked_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.telegram_link_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token_hash text not null unique check (char_length(token_hash) = 64),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists telegram_link_requests_user_idx
+  on public.telegram_link_requests (user_id, created_at desc);
+
+create index if not exists telegram_link_requests_expires_idx
+  on public.telegram_link_requests (expires_at);
+
+create table if not exists public.telegram_pending_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  chat_id text not null check (char_length(chat_id) between 1 and 32),
+  tanggal date not null,
+  tipe text not null check (tipe in ('pemasukan', 'pengeluaran')),
+  jumlah numeric(14,2) not null check (jumlah > 0),
+  deskripsi text not null check (char_length(trim(deskripsi)) between 1 and 500),
+  kategori text not null check (kategori in ('Makanan', 'Transport', 'Belanja', 'Tagihan', 'Gaji', 'Lainnya')),
+  status text not null default 'pending' check (status in ('pending', 'saved', 'cancelled', 'expired')),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  saved_transaction_id uuid references public.transactions(id) on delete set null
+);
+
+create index if not exists telegram_pending_user_status_idx
+  on public.telegram_pending_transactions (user_id, status);
+
+create index if not exists telegram_pending_expires_idx
+  on public.telegram_pending_transactions (expires_at);
+
+create table if not exists public.telegram_updates (
+  update_id bigint primary key,
+  chat_id text,
+  kind text not null check (kind in ('message', 'callback_query')),
+  status text not null default 'processing' check (status in ('processing', 'processed', 'ignored', 'failed')),
+  received_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+
+create index if not exists telegram_updates_received_idx
+  on public.telegram_updates (received_at);
+
+alter table public.telegram_links enable row level security;
+alter table public.telegram_link_requests enable row level security;
+alter table public.telegram_pending_transactions enable row level security;
+alter table public.telegram_updates enable row level security;
+
+revoke all on table public.telegram_links from public, anon, authenticated;
+revoke all on table public.telegram_link_requests from public, anon, authenticated;
+revoke all on table public.telegram_pending_transactions from public, anon, authenticated;
+revoke all on table public.telegram_updates from public, anon, authenticated;
+
+grant all on table public.telegram_links to service_role;
+grant all on table public.telegram_link_requests to service_role;
+grant all on table public.telegram_pending_transactions to service_role;
+grant all on table public.telegram_updates to service_role;
+
+-- Mencatat update_id Telegram untuk mencegah pemrosesan ganda.
+-- Update berstatus failed, atau processing yang macet lebih dari 5 menit,
+-- boleh diproses ulang saat Telegram mengirim ulang update.
+create or replace function public.telegram_receive_update(
+  p_update_id bigint,
+  p_chat_id text,
+  p_kind text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_claimed bigint;
+begin
+  delete from public.telegram_updates
+  where received_at < now() - interval '30 days';
+
+  insert into public.telegram_updates (update_id, chat_id, kind, status, received_at, processed_at)
+  values (p_update_id, p_chat_id, p_kind, 'processing', now(), null)
+  on conflict (update_id) do update
+    set status = 'processing',
+        chat_id = excluded.chat_id,
+        kind = excluded.kind,
+        received_at = now(),
+        processed_at = null
+    where telegram_updates.status = 'failed'
+       or (
+         telegram_updates.status = 'processing'
+         and telegram_updates.received_at < now() - interval '5 minutes'
+       )
+  returning update_id into v_claimed;
+
+  return v_claimed is not null;
+end;
+$$;
+
+-- Menyelesaikan tautan sekali pakai dari /start <token>.
+-- Mengembalikan user_id pemilik tautan, atau kosong jika token tidak valid,
+-- sudah dipakai, atau kedaluwarsa. Chat yang sudah tertaut ke akun lain akan
+-- memicu unique violation dan seluruh transaksi di-rollback.
+create or replace function public.telegram_link_complete(
+  p_token_hash text,
+  p_chat_id text,
+  p_username text,
+  p_first_name text
+)
+returns table (user_id uuid)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_request public.telegram_link_requests%rowtype;
+  v_user_id uuid;
+  v_username text;
+  v_first_name text;
+begin
+  select *
+    into v_request
+    from public.telegram_link_requests
+   where token_hash = p_token_hash
+   for update;
+
+  if not found or v_request.used_at is not null or v_request.expires_at <= now() then
+    return;
+  end if;
+
+  v_user_id := v_request.user_id;
+  v_username := nullif(left(btrim(coalesce(p_username, '')), 64), '');
+  v_first_name := nullif(left(btrim(coalesce(p_first_name, '')), 255), '');
+
+  insert into public.telegram_links (
+    user_id,
+    telegram_chat_id,
+    telegram_username,
+    telegram_first_name,
+    linked_at,
+    updated_at
+  )
+  values (
+    v_user_id,
+    p_chat_id,
+    v_username,
+    v_first_name,
+    now(),
+    now()
+  )
+  on conflict (user_id) do update
+    set telegram_chat_id = excluded.telegram_chat_id,
+        telegram_username = excluded.telegram_username,
+        telegram_first_name = excluded.telegram_first_name,
+        linked_at = now(),
+        updated_at = now();
+
+  update public.telegram_link_requests
+     set used_at = now()
+   where id = v_request.id;
+
+  delete from public.telegram_link_requests
+   where public.telegram_link_requests.user_id = v_user_id
+     and public.telegram_link_requests.id <> v_request.id
+     and public.telegram_link_requests.used_at is null;
+
+  return query select v_user_id;
+end;
+$$;
+
+-- Menyimpan transaksi dari draft Telegram yang masih pending.
+-- Pengecekan chat_id dan tautan aktif mencegah tombol lama menyimpan transaksi
+-- setelah akun diputus atau draft dimiliki chat lain.
+create or replace function public.telegram_confirm_transaction(
+  p_pending_id uuid,
+  p_chat_id text
+)
+returns table (
+  status text,
+  transaction_id uuid,
+  tipe text,
+  jumlah numeric,
+  deskripsi text,
+  kategori text,
+  tanggal date
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_pending public.telegram_pending_transactions%rowtype;
+  v_transaction_id uuid;
+begin
+  select *
+    into v_pending
+    from public.telegram_pending_transactions
+   where id = p_pending_id
+     and chat_id = p_chat_id
+   for update;
+
+  if not found then
+    return query select 'not_found'::text, null::uuid, null::text, null::numeric, null::text, null::text, null::date;
+    return;
+  end if;
+
+  if v_pending.status = 'saved' then
+    return query select 'already_saved'::text, v_pending.saved_transaction_id, v_pending.tipe, v_pending.jumlah, v_pending.deskripsi, v_pending.kategori, v_pending.tanggal;
+    return;
+  end if;
+
+  if v_pending.status = 'cancelled' then
+    return query select 'cancelled'::text, v_pending.saved_transaction_id, v_pending.tipe, v_pending.jumlah, v_pending.deskripsi, v_pending.kategori, v_pending.tanggal;
+    return;
+  end if;
+
+  if v_pending.status = 'expired' or v_pending.expires_at <= now() then
+    update public.telegram_pending_transactions
+       set status = 'expired',
+           resolved_at = coalesce(resolved_at, now())
+     where id = v_pending.id;
+
+    return query select 'expired'::text, v_pending.saved_transaction_id, v_pending.tipe, v_pending.jumlah, v_pending.deskripsi, v_pending.kategori, v_pending.tanggal;
+    return;
+  end if;
+
+  if not exists (
+    select 1
+      from public.telegram_links
+     where user_id = v_pending.user_id
+       and telegram_chat_id = p_chat_id
+  ) then
+    return query select 'not_linked'::text, null::uuid, v_pending.tipe, v_pending.jumlah, v_pending.deskripsi, v_pending.kategori, v_pending.tanggal;
+    return;
+  end if;
+
+  insert into public.transactions (user_id, tanggal, tipe, jumlah, deskripsi, kategori)
+  values (
+    v_pending.user_id,
+    v_pending.tanggal,
+    v_pending.tipe,
+    v_pending.jumlah,
+    v_pending.deskripsi,
+    v_pending.kategori
+  )
+  returning id into v_transaction_id;
+
+  update public.telegram_pending_transactions
+     set status = 'saved',
+         resolved_at = now(),
+         saved_transaction_id = v_transaction_id
+   where id = v_pending.id;
+
+  return query select 'saved'::text, v_transaction_id, v_pending.tipe, v_pending.jumlah, v_pending.deskripsi, v_pending.kategori, v_pending.tanggal;
+end;
+$$;
+
+-- Membatalkan draft yang masih pending.
+create or replace function public.telegram_cancel_transaction(
+  p_pending_id uuid,
+  p_chat_id text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_pending public.telegram_pending_transactions%rowtype;
+begin
+  select *
+    into v_pending
+    from public.telegram_pending_transactions
+   where id = p_pending_id
+     and chat_id = p_chat_id
+   for update;
+
+  if not found then
+    return 'not_found';
+  end if;
+
+  if v_pending.status = 'saved' then
+    return 'already_saved';
+  end if;
+
+  if v_pending.status = 'cancelled' then
+    return 'cancelled';
+  end if;
+
+  if v_pending.status = 'expired' or v_pending.expires_at <= now() then
+    update public.telegram_pending_transactions
+       set status = 'expired',
+           resolved_at = coalesce(resolved_at, now())
+     where id = v_pending.id;
+    return 'expired';
+  end if;
+
+  update public.telegram_pending_transactions
+     set status = 'cancelled',
+         resolved_at = now()
+   where id = v_pending.id;
+
+  return 'cancelled';
+end;
+$$;
+
+revoke all on function public.telegram_receive_update(bigint, text, text) from public, anon, authenticated;
+revoke all on function public.telegram_link_complete(text, text, text, text) from public, anon, authenticated;
+revoke all on function public.telegram_confirm_transaction(uuid, text) from public, anon, authenticated;
+revoke all on function public.telegram_cancel_transaction(uuid, text) from public, anon, authenticated;
+
+grant execute on function public.telegram_receive_update(bigint, text, text) to service_role;
+grant execute on function public.telegram_link_complete(text, text, text, text) to service_role;
+grant execute on function public.telegram_confirm_transaction(uuid, text) to service_role;
+grant execute on function public.telegram_cancel_transaction(uuid, text) to service_role;

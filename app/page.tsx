@@ -27,6 +27,7 @@ import {
 } from "@/lib/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import MonthlySummaryExport from "./monthly-summary-export";
+import TelegramSettings from "./telegram-settings";
 
 const currency = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -884,6 +885,8 @@ export default function Home() {
               <small>Saldo awal + pemasukan - pengeluaran</small>
             </article>
           </section>
+
+          <TelegramSettings session={session} />
 
           <section className="content-grid">
             <article className="panel form-panel">
