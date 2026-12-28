@@ -373,8 +373,7 @@ export default function TelegramSettings({ session }: { session: Session }) {
                 <a
                   className="primary-button telegram-link-button"
                   href={linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  rel="noreferrer"
                 >
                   Buka Telegram <ExternalLink size={15} aria-hidden="true" />
                 </a>
