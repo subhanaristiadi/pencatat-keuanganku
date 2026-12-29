@@ -262,7 +262,7 @@ export default function MonthlySummaryExport({
     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
       <button className="export-button" type="button" onClick={() => void downloadXlsx()} disabled={exporting}>
         <Download size={16} />
-        Unduh Excel
+        Laporan Bulanan
       </button>
     </div>
   );
