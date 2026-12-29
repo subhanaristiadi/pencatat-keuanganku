@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   CheckCircle2,
+  ChevronDown,
+  CircleHelp,
   ExternalLink,
   RefreshCw,
   Send,
@@ -61,6 +63,7 @@ export default function TelegramSettings({ session }: { session: Session }) {
   const [message, setMessage] = useState("");
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [linkExpiresAt, setLinkExpiresAt] = useState<string | null>(null);
+  const [hintOpen, setHintOpen] = useState(false);
 
   const sessionRef = useRef(session);
   const mountedRef = useRef(true);
@@ -244,6 +247,7 @@ export default function TelegramSettings({ session }: { session: Session }) {
       );
       setLinkUrl(null);
       setLinkExpiresAt(null);
+      setHintOpen(false);
       setMessage("Koneksi Telegram diputus. Bot tidak lagi mencatat transaksi dari akun tersebut.");
     } catch {
       setError("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.");
@@ -261,73 +265,58 @@ export default function TelegramSettings({ session }: { session: Session }) {
   const expiryTime = formatExpiry(linkExpiresAt);
 
   return (
-    <section className="panel telegram-panel" aria-labelledby="telegram-heading">
-      <div className="telegram-panel-heading">
-        <div className="telegram-title">
-          <span className="heading-icon telegram-icon">
-            <Send size={17} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="telegram-heading">Telegram</h2>
-            <p>Catat pemasukan dan pengeluaran langsung dari chat Telegram.</p>
+    <div className="telegram-section">
+      <section className="panel telegram-panel" aria-labelledby="telegram-heading">
+        <div className="telegram-panel-heading">
+          <div className="telegram-title">
+            <span className="heading-icon telegram-icon">
+              <Send size={19} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 id="telegram-heading">Telegram</h2>
+              <p>Catat pemasukan dan pengeluaran langsung dari chat Telegram.</p>
+            </div>
+          </div>
+
+          <div className="telegram-heading-actions">
+            {configured && (
+              <span className={`telegram-badge ${connected ? "connected" : ""}`}>
+                {connected && <CheckCircle2 size={13} aria-hidden="true" />}
+                {connected ? "Terhubung" : "Belum terhubung"}
+              </span>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => {
+                setMessage("");
+                setAction("refreshing");
+                void loadStatus(false).finally(() => {
+                  if (mountedRef.current) setAction(null);
+                });
+              }}
+              disabled={loading || action !== null}
+              title="Muat ulang status Telegram"
+              aria-label="Muat ulang status Telegram"
+            >
+              <RefreshCw size={17} className={loading ? "spin" : ""} aria-hidden="true" />
+            </button>
           </div>
         </div>
 
-        <div className="telegram-heading-actions">
-          {configured && (
-            <span className={`telegram-badge ${connected ? "connected" : ""}`}>
-              {connected && <CheckCircle2 size={13} aria-hidden="true" />}
-              {connected ? "Terhubung" : "Belum terhubung"}
-            </span>
-          )}
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => {
-              setMessage("");
-              setAction("refreshing");
-              void loadStatus(false).finally(() => {
-                if (mountedRef.current) setAction(null);
-              });
-            }}
-            disabled={loading || action !== null}
-            title="Muat ulang status Telegram"
-            aria-label="Muat ulang status Telegram"
-          >
-            <RefreshCw size={17} className={loading ? "spin" : ""} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {loading && !status ? (
-        <p className="telegram-muted">
-          <span className="spinner" /> Memuat status Telegram…
-        </p>
-      ) : !configured ? (
-        <p className="telegram-muted">
-          Fitur Telegram belum dikonfigurasi di server. Pencatatan transaksi manual tetap
-          dapat digunakan seperti biasa.
-        </p>
-      ) : (
-        <div className="telegram-content">
-          <div className="telegram-copy">
-            {connected ? (
-              <>
-                <p>
-                  Akun Telegram Anda sudah terhubung. Kirim pesan transaksi dari akun
-                  tersebut, lalu konfirmasi dengan tombol <strong>Simpan</strong>.
-                </p>
-                <ul className="telegram-help">
-                  <li>
-                    Contoh: <code>belanja di alfamart 30rb</code>
-                  </li>
-                  <li>Bot menentukan tipe dan kategori secara otomatis tanpa AI.</li>
-                  <li>Draft yang belum dikonfirmasi kedaluwarsa setelah 15 menit.</li>
-                  <li>Edit atau hapus transaksi tersimpan lewat riwayat di halaman ini.</li>
-                </ul>
-              </>
-            ) : (
-              <>
+        {loading && !status ? (
+          <p className="telegram-muted">
+            <span className="spinner" /> Memuat status Telegram…
+          </p>
+        ) : !configured ? (
+          <p className="telegram-muted">
+            Fitur Telegram belum dikonfigurasi di server. Pencatatan transaksi manual tetap
+            dapat digunakan seperti biasa.
+          </p>
+        ) : (
+          <div className="telegram-content">
+            {!connected && (
+              <div className="telegram-copy">
                 <p>
                   Hubungkan akun Telegram pribadi Anda ke akun aplikasi ini. Setelah
                   terhubung, cukup kirim pesan seperti transaksi biasa.
@@ -342,74 +331,113 @@ export default function TelegramSettings({ session }: { session: Session }) {
                   <li>Tekan <strong>Start</strong> di Telegram. Tautan berlaku 10 menit.</li>
                   <li>Kembali ke halaman ini; status akan berubah menjadi Terhubung.</li>
                 </ol>
-              </>
+              </div>
             )}
-          </div>
 
-          <div className="telegram-action-box">
-            {connected ? (
-              <>
-                <div className="telegram-account">
-                  <span>Terhubung sebagai</span>
-                  <strong>{accountLabel}</strong>
-                  {linkedAt && <small>Sejak {linkedAt}</small>}
-                </div>
-                <button
-                  type="button"
-                  className="export-button telegram-danger-button"
-                  onClick={() => void handleDisconnect()}
-                  disabled={action !== null}
-                >
-                  <Unlink size={15} aria-hidden="true" />
-                  {action === "unlinking" ? "Memutuskan…" : "Putuskan koneksi"}
-                </button>
-              </>
-            ) : linkUrl ? (
-              <>
-                <p className="telegram-link-note">
-                  Tekan Start di Telegram untuk menyelesaikan koneksi.
-                  {expiryTime && <> Tautan berlaku sampai pukul {expiryTime}.</>}
-                </p>
-                <a
-                  className="primary-button telegram-link-button"
-                  href={linkUrl}
-                  rel="noreferrer"
-                >
-                  Buka Telegram <ExternalLink size={15} aria-hidden="true" />
-                </a>
-                <button
-                  type="button"
-                  className="export-button"
-                  onClick={() => void handleCreateLink()}
-                  disabled={action !== null}
-                >
-                  {action === "linking" ? "Membuat tautan…" : "Buat tautan baru"}
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="telegram-link-note">
-                  Tautan hanya bisa dipakai sekali dan terikat ke akun yang sedang masuk.
-                </p>
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={() => void handleCreateLink()}
-                  disabled={action !== null}
-                >
-                  <Send size={15} aria-hidden="true" />
-                  {action === "linking" ? "Membuat tautan…" : "Hubungkan Telegram"}
-                </button>
-              </>
-            )}
+            <div className="telegram-action-box">
+              {connected ? (
+                <>
+                  <div className="telegram-account">
+                    <span>Terhubung sebagai</span>
+                    <strong>{accountLabel}</strong>
+                    {linkedAt && <small>Sejak {linkedAt}</small>}
+                  </div>
+                  <button
+                    type="button"
+                    className="export-button telegram-danger-button"
+                    onClick={() => void handleDisconnect()}
+                    disabled={action !== null}
+                  >
+                    <Unlink size={15} aria-hidden="true" />
+                    {action === "unlinking" ? "Memutuskan…" : "Putuskan koneksi"}
+                  </button>
+                </>
+              ) : linkUrl ? (
+                <>
+                  <p className="telegram-link-note">
+                    Tekan Start di Telegram untuk menyelesaikan koneksi.
+                    {expiryTime && <> Tautan berlaku sampai pukul {expiryTime}.</>}
+                  </p>
+                  <a
+                    className="primary-button telegram-link-button"
+                    href={linkUrl}
+                    rel="noreferrer"
+                  >
+                    Buka Telegram <ExternalLink size={15} aria-hidden="true" />
+                  </a>
+                  <button
+                    type="button"
+                    className="export-button"
+                    onClick={() => void handleCreateLink()}
+                    disabled={action !== null}
+                  >
+                    {action === "linking" ? "Membuat tautan…" : "Buat tautan baru"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="telegram-link-note">
+                    Tautan hanya bisa dipakai sekali dan terikat ke akun yang sedang masuk.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => void handleCreateLink()}
+                    disabled={action !== null}
+                  >
+                    <Send size={15} aria-hidden="true" />
+                    {action === "linking" ? "Membuat tautan…" : "Hubungkan Telegram"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
+        )}
+
+        <div aria-live="polite">
+          {error && <p className="notice error telegram-notice">{error}</p>}
+          {message && !error && <p className="notice success telegram-notice">{message}</p>}
+        </div>
+      </section>
+
+      {configured && connected && (
+        <div className="panel telegram-hint">
+          <button
+            type="button"
+            className="telegram-hint-toggle"
+            aria-expanded={hintOpen}
+            aria-controls="telegram-hint-content"
+            onClick={() => setHintOpen((open) => !open)}
+          >
+            <span className="telegram-hint-title">
+              <CircleHelp size={16} aria-hidden="true" />
+              Petunjuk
+            </span>
+            <ChevronDown
+              size={16}
+              className="telegram-hint-chevron"
+              aria-hidden="true"
+            />
+          </button>
+
+          {hintOpen && (
+            <div id="telegram-hint-content" className="telegram-copy telegram-hint-content">
+              <p>
+                Akun Telegram Anda sudah terhubung. Kirim pesan transaksi dari akun
+                tersebut, lalu konfirmasi dengan tombol <strong>Simpan</strong>.
+              </p>
+              <ul className="telegram-help">
+                <li>
+                  Contoh: <code>belanja di alfamart 30rb</code>
+                </li>
+                <li>Bot menentukan tipe dan kategori secara otomatis tanpa AI.</li>
+                <li>Draft yang belum dikonfirmasi kedaluwarsa setelah 15 menit.</li>
+                <li>Edit atau hapus transaksi tersimpan lewat riwayat di halaman ini.</li>
+              </ul>
+            </div>
+          )}
         </div>
       )}
-
-      <div aria-live="polite">
-        {error && <p className="notice error telegram-notice">{error}</p>}
-        {message && !error && <p className="notice success telegram-notice">{message}</p>}
-      </div>
-    </section>
+    </div>
   );
 }

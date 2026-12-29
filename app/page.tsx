@@ -967,136 +967,138 @@ export default function Home() {
             </article>
           </section>
 
-          <TelegramSettings session={session} />
-
           <section className="content-grid">
-            <article className="panel form-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Tambah transaksi</h2>
-                  <p>Isi detail transaksi baru.</p>
-                </div>
-                <span className="heading-icon">
-                  <Plus size={19} />
-                </span>
-              </div>
-
-              <form className="stack-form" onSubmit={handleAdd}>
-                <div className="segmented">
-                  <button
-                    type="button"
-                    className={
-                      draft.tipe === "pengeluaran"
-                        ? "selected expense-choice"
-                        : ""
-                    }
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        tipe: "pengeluaran",
-                        kategori:
-                          draft.kategori === "Gaji"
-                            ? "Makanan"
-                            : draft.kategori,
-                      })
-                    }
-                  >
-                    Pengeluaran
-                  </button>
-
-                  <button
-                    type="button"
-                    className={
-                      draft.tipe === "pemasukan"
-                        ? "selected income-choice"
-                        : ""
-                    }
-                    onClick={() =>
-                      setDraft({ ...draft, tipe: "pemasukan" })
-                    }
-                  >
-                    Pemasukan
-                  </button>
+            <div className="content-column">
+              <article className="panel form-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Tambah transaksi</h2>
+                    <p>Isi detail transaksi baru.</p>
+                  </div>
+                  <span className="heading-icon">
+                    <Plus size={19} />
+                  </span>
                 </div>
 
-                <label>
-                  Tanggal
-                  <input
-                    type="date"
-                    required
-                    value={draft.tanggal}
-                    onChange={(e) =>
-                      setDraft({ ...draft, tanggal: e.target.value })
-                    }
-                  />
-                </label>
+                <form className="stack-form" onSubmit={handleAdd}>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={
+                        draft.tipe === "pengeluaran"
+                          ? "selected expense-choice"
+                          : ""
+                      }
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          tipe: "pengeluaran",
+                          kategori:
+                            draft.kategori === "Gaji"
+                              ? "Makanan"
+                              : draft.kategori,
+                        })
+                      }
+                    >
+                      Pengeluaran
+                    </button>
 
-                <label>
-                  Jumlah (Rp)
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="1"
-                    required
-                    value={draft.jumlah}
-                    onChange={(e) =>
-                      setDraft({ ...draft, jumlah: e.target.value })
-                    }
-                    placeholder="Contoh: 50000"
-                  />
-                </label>
+                    <button
+                      type="button"
+                      className={
+                        draft.tipe === "pemasukan"
+                          ? "selected income-choice"
+                          : ""
+                      }
+                      onClick={() =>
+                        setDraft({ ...draft, tipe: "pemasukan" })
+                      }
+                    >
+                      Pemasukan
+                    </button>
+                  </div>
 
-                <label>
-                  Deskripsi
-                  <input
-                    maxLength={500}
-                    required
-                    value={draft.deskripsi}
-                    onChange={(e) =>
-                      setDraft({ ...draft, deskripsi: e.target.value })
-                    }
-                    placeholder="Contoh: Makan siang"
-                  />
-                </label>
+                  <label>
+                    Tanggal
+                    <input
+                      type="date"
+                      required
+                      value={draft.tanggal}
+                      onChange={(e) =>
+                        setDraft({ ...draft, tanggal: e.target.value })
+                      }
+                    />
+                  </label>
 
-                <label>
-                  Kategori
-                  <select
-                    value={draft.kategori}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        kategori: e.target.value as TransactionCategory,
-                      })
-                    }
+                  <label>
+                    Jumlah (Rp)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      step="1"
+                      required
+                      value={draft.jumlah}
+                      onChange={(e) =>
+                        setDraft({ ...draft, jumlah: e.target.value })
+                      }
+                      placeholder="Contoh: 50000"
+                    />
+                  </label>
+
+                  <label>
+                    Deskripsi
+                    <input
+                      maxLength={500}
+                      required
+                      value={draft.deskripsi}
+                      onChange={(e) =>
+                        setDraft({ ...draft, deskripsi: e.target.value })
+                      }
+                      placeholder="Contoh: Makan siang"
+                    />
+                  </label>
+
+                  <label>
+                    Kategori
+                    <select
+                      value={draft.kategori}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          kategori: e.target.value as TransactionCategory,
+                        })
+                      }
+                    >
+                      {CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {error && <p className="notice error">{error}</p>}
+                  {message && <p className="notice success">{message}</p>}
+
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={saving}
                   >
-                    {CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    {saving ? (
+                      "Menyimpan…"
+                    ) : (
+                      <>
+                        <Plus size={17} /> Simpan transaksi
+                      </>
+                    )}
+                  </button>
+                </form>
+              </article>
 
-                {error && <p className="notice error">{error}</p>}
-                {message && <p className="notice success">{message}</p>}
-
-                <button
-                  className="primary-button"
-                  type="submit"
-                  disabled={saving}
-                >
-                  {saving ? (
-                    "Menyimpan…"
-                  ) : (
-                    <>
-                      <Plus size={17} /> Simpan transaksi
-                    </>
-                  )}
-                </button>
-              </form>
-            </article>
+              <TelegramSettings session={session} />
+            </div>
 
             <article className="panel transactions-panel">
               <div className="panel-heading transaction-heading">
