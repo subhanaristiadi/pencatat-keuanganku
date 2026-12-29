@@ -36,6 +36,8 @@ import {
   paginate,
 } from "@/lib/pagination";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchMonthTransactions } from "@/lib/month-transactions";
+import AnalyticsDashboardExport from "./analytics-dashboard-export";
 import MonthlySummaryExport from "./monthly-summary-export";
 import TelegramSettings from "./telegram-settings";
 
@@ -377,45 +379,46 @@ export default function Home() {
     setPage(clampPage(nextPage, totalPages));
   }
 
-  async function loadExportTransactions(): Promise<Transaction[] | null> {
+  async function loadMonthTransactionsForOutput(
+    outputLabel: string
+  ): Promise<Transaction[] | null> {
     if (!supabase || !session?.user.id) return null;
 
+    const { transactions: rows, error: queryError } =
+      await fetchMonthTransactions(supabase, session.user.id, month);
+
+    if (queryError) {
+      setError(`Gagal memuat transaksi untuk ${outputLabel}: ${queryError}`);
+      return null;
+    }
+
+    return rows;
+  }
+
+  async function loadExportTransactions(): Promise<Transaction[] | null> {
     setExporting(true);
     setError("");
 
-    const startDate = `${month}-01`;
-    const [year, monthNumber] = month.split("-").map(Number);
-    const endDate = `${monthNumber === 12 ? year + 1 : year}-${String(monthNumber === 12 ? 1 : monthNumber + 1).padStart(2, "0")}-01`;
-    const pageSize = 1000;
-    const allRows: Transaction[] = [];
-
     try {
-      for (let offset = 0; ; offset += pageSize) {
-        const { data, error: queryError } = await supabase
-          .from("transactions")
-          .select("id,user_id,tanggal,tipe,jumlah,deskripsi,kategori,created_at")
-          .eq("user_id", session.user.id)
-          .gte("tanggal", startDate)
-          .lt("tanggal", endDate)
-          .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false })
-          .range(offset, offset + pageSize - 1);
-
-        if (queryError) {
-          setError(`Gagal memuat transaksi untuk laporan: ${queryError.message}`);
-          return null;
-        }
-
-        const rows = (data ?? []) as Transaction[];
-        allRows.push(...rows);
-
-        if (rows.length < pageSize) break;
-      }
-
-      return allRows;
+      return await loadMonthTransactionsForOutput("laporan");
     } finally {
       setExporting(false);
     }
+  }
+
+  async function loadAnalyticsTransactions(): Promise<Transaction[]> {
+    if (!supabase || !session?.user.id) {
+      throw new Error("Sesi login tidak ditemukan.");
+    }
+
+    const { transactions: rows, error: queryError } =
+      await fetchMonthTransactions(supabase, session.user.id, month);
+
+    if (queryError) {
+      throw new Error(queryError);
+    }
+
+    return rows;
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -896,15 +899,22 @@ export default function Home() {
                 aria-label="Pilih bulan"
               />
             </label>
-            <MonthlySummaryExport
-              month={month}
-              income={income}
-              expense={expense}
-              openingBalance={openingBalance}
-              balance={balance}
-              loadTransactions={loadExportTransactions}
-              exporting={exporting}
-            />
+            <div className="page-heading-actions">
+              <MonthlySummaryExport
+                month={month}
+                income={income}
+                expense={expense}
+                openingBalance={openingBalance}
+                balance={balance}
+                loadTransactions={loadExportTransactions}
+                exporting={exporting}
+              />
+              <AnalyticsDashboardExport
+                month={month}
+                openingBalance={openingBalance}
+                loadTransactions={loadAnalyticsTransactions}
+              />
+            </div>
           </section>
 
           <section className="summary-grid">

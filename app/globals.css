@@ -197,10 +197,18 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
   .transaction-amount strong { font-size: 10px; }
 }
 
+.page-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analytics-export { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.page-heading p.analytics-export-notice { margin: 0; padding: 8px 10px; border-radius: 9px; background: var(--red-bg); color: var(--red); font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; max-width: 280px; }
 .export-button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--primary); font-size: 12px; font-weight: 700; white-space: nowrap; transition: .2s; }
 .export-button:hover { border-color: var(--accent-line); background: var(--green-bg); }
 .export-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-@media (max-width: 640px) { .export-button { width: 100%; } }
+@media (max-width: 640px) {
+  .page-heading-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .page-heading-actions > * { width: 100%; }
+  .page-heading p.analytics-export-notice { max-width: none; }
+  .export-button { width: 100%; }
+}
 
 .opening-balance-input { display: block; width: 100%; min-height: 30px; margin-top: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: 15px; font-weight: 700; }
 .opening-balance-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }

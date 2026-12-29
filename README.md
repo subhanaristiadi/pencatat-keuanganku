@@ -13,6 +13,7 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Riwayat transaksi dengan filter tipe, dibagi 10 transaksi per halaman, pengeditan tanggal/jumlah/deskripsi/kategori, serta penghapusan transaksi.
 - Edit transaksi disimpan langsung ke `public.transactions` melalui operasi Supabase `UPDATE`; setelah berhasil, riwayat dan ringkasan bulanan dimuat ulang.
 - Ekspor laporan keuangan bulanan dalam format Excel (`.xlsx`).
+- **Dashboard Analitik** untuk bulan yang dipilih: tombol di samping **Laporan Bulanan** membuat dashboard HTML mandiri di tab baru (grafik arus kas harian, komposisi kategori, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi dan ringkasan harian, serta tombol cetak/PDF). Tema dashboard mengikuti tema aplikasi aktif saat dibuat.
 - Row Level Security (RLS) agar pengguna hanya dapat membaca dan mengelola transaksinya sendiri.
 - Layout responsif untuk desktop dan ponsel.
 
@@ -68,7 +69,7 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada Environment Variables Vercel untuk environment yang digunakan.
 3. Deploy. Setelah perubahan environment variables, lakukan redeploy.
 4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
-5. Uji daftar akun, login, **Lupa password**, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), dan akses dari perangkat/browser lain.
+5. Uji daftar akun, login, **Lupa password**, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), serta akses dari perangkat/browser lain.
 
 ## Reset kata sandi
 
@@ -108,6 +109,7 @@ Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Sal
 - **Jangan pernah** menaruh Supabase `service_role` key di `.env.local` frontend atau variabel yang diawali `NEXT_PUBLIC_`.
 - Publishable/anon key memang digunakan di browser; keamanan data bergantung pada kebijakan RLS yang benar.
 - Jangan commit file `.env.local` atau data transaksi nyata.
+- Template dashboard di `public/analytics-dashboard-template.html` hanya berisi tampilan dan logika; data bulanan diambil dari Supabase di browser setelah login lalu disuntikkan ke salinan HTML di memori, sehingga file publik tidak memuat data keuangan pengguna.
 - Untuk produksi, pertimbangkan verifikasi email dan kebijakan kata sandi yang sesuai.
 
 ## Struktur repository
@@ -117,7 +119,8 @@ app/                 UI dashboard, autentikasi, transaksi
 app/brand-mark.tsx   Mark logo Tunas Koin untuk header
 app/icon.svg         Favicon Tunas Koin
 app/apple-icon.png   App icon iOS 180x180
-lib/                 Supabase client dan tipe data
+lib/                 Supabase client, tipe data, generator dashboard analitik
+public/analytics-dashboard-template.html  Template dashboard analitik (tanpa data nyata)
 supabase/schema.sql  Skema tabel, constraints, index, RLS
 docs/                Dokumentasi workflow dan testing
 workflows/            Export n8n lama yang disanitasi (referensi)

@@ -75,6 +75,13 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Saldo akhir sama dengan saldo awal + total pemasukan - total pengeluaran.
 - [ ] Bulan pertama tanpa saldo awal tersimpan menggunakan saldo awal Rp0 sampai pengguna mengisinya.
 - [ ] Saldo awal dan saldo akhir tercantum pada ekspor Excel (`.xlsx`).
+- [ ] Tombol **Dashboard Analitik** tampil di samping **Laporan Bulanan** dan membuka tab baru untuk bulan yang sedang dipilih.
+- [ ] Dashboard menampilkan KPI, grafik arus kas harian, komposisi kategori pemasukan/pengeluaran, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi (pencarian/filter), dan ringkasan harian.
+- [ ] Total pemasukan, pengeluaran, dan saldo akhir dashboard sama dengan ringkasan bulanan serta ekspor Excel.
+- [ ] Bulan tanpa transaksi, bulan tanpa pemasukan, dan bulan dengan saldo negatif tetap dapat dibuatkan dashboard tanpa error.
+- [ ] Tema dashboard mengikuti tema aplikasi yang aktif saat tombol diklik.
+- [ ] Tombol **Cetak / PDF** membuka dialog cetak browser; filter dan tab lampiran bekerja.
+- [ ] Jika tab baru diblokir browser, dashboard tetap diunduh sebagai file HTML dan pesan tampil.
 - [ ] Filter pemasukan/pengeluaran bekerja.
 - [ ] Pengguna dapat mengedit tanggal, jumlah, deskripsi, dan kategori transaksinya sendiri.
 - [ ] Simpan edit menjalankan `UPDATE` ke `public.transactions` dengan filter `id` transaksi dan `user_id` pengguna aktif.
@@ -101,6 +108,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Riwayat menampilkan maksimal 500 transaksi terbaru untuk bulan yang dipilih. Total pemasukan, pengeluaran, dan jumlah transaksi dihitung melalui RPC `get_monthly_transaction_summary(date)` di PostgreSQL, sehingga total bulanan tidak dibatasi jumlah baris yang ditampilkan. Fungsi memakai `SECURITY INVOKER` dan tetap mengikuti RLS. Jalankan ulang seluruh `supabase/schema.sql` pada project yang sudah memiliki skema lama agar fungsi RPC tersedia.
 - Tabel `monthly_balances` menyimpan `opening_balance` per `user_id` dan bulan (tanggal hari pertama bulan). Terapkan perubahan `supabase/schema.sql` pada project Supabase yang sudah ada sebelum menguji fitur saldo.
 - Saldo akhir dihitung di aplikasi dari saldo awal + total pemasukan - total pengeluaran; tidak disimpan sebagai angka terpisah. Tombol ambil bulan sebelumnya menghitung saldo akhir bulan kalender sebelumnya lalu menyimpannya sebagai saldo awal bulan aktif.
+- Dashboard analitik dibuat sepenuhnya di browser: transaksi bulan aktif diambil dengan query berpaginasi yang sama seperti ekspor Excel (tetap terikat RLS), lalu dihitung oleh `lib/analytics-dashboard.ts` dan disuntikkan ke `public/analytics-dashboard-template.html`. Tidak ada route API, perubahan skema, atau layanan tambahan. Template publik tidak menyimpan data nyata; data hanya ada di salinan HTML yang dibuka di tab baru.
 - Tanggal ditampilkan menggunakan tanggal kalender dari database; aplikasi belum memiliki dukungan multi-currency.
 - Input jumlah saat ini berupa bilangan bulat rupiah di UI, walaupun kolom database mendukung dua angka desimal.
 - Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran.
