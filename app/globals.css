@@ -26,6 +26,9 @@
   --red: #c24136;
   --telegram-bg: #e8f4ff;
   --telegram: #1f7ac0;
+  --pagination-accent: #176b55;
+  --pagination-active-bg: #176b55;
+  --pagination-active-ink: #ffffff;
   --shadow: 0 12px 36px rgba(23, 38, 56, .045);
 }
 
@@ -55,6 +58,9 @@ html[data-theme="dark"] {
   --button-hover: #286e59;
   --telegram-bg: #17344a;
   --telegram: #8dc8f5;
+  --pagination-accent: #2fd28c;
+  --pagination-active-bg: #2fd28c;
+  --pagination-active-ink: #07130f;
   --shadow: 0 12px 36px rgba(0, 0, 0, .15);
 }
 
@@ -255,3 +261,21 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
 .popup-card h2 { margin: 0; font-size: 17px; line-height: 1.4; }
 .popup-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--green-bg); color: var(--green); }
 .popup-card .primary-button { margin-top: 4px; }
+
+/* Transaction history pagination */
+.transaction-pagination { display: flex; justify-content: center; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pagination-controls { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.pagination-button { flex: 0 0 auto; min-width: 40px; height: 38px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--pagination-accent); font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; line-height: 1; transition: background .18s, color .18s; }
+.pagination-button:last-child { border-right: 0; }
+.pagination-button:hover:not(:disabled):not(.active) { background: var(--green-bg); }
+.pagination-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.pagination-button.active { background: var(--pagination-active-bg); color: var(--pagination-active-ink); }
+.pagination-button:disabled { opacity: .35; }
+@media (max-width: 600px) {
+  .transaction-pagination { margin-top: 12px; padding-top: 14px; }
+  .pagination-button { min-width: 32px; height: 36px; padding: 0 6px; font-size: 12px; }
+  .pagination-button svg { width: 14px; height: 14px; }
+}
+@media (max-width: 380px) {
+  .pagination-button { min-width: 28px; padding: 0 4px; }
+}

@@ -7,11 +7,15 @@ import {
   ArrowUpRight,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   LogOut,
   Plus,
   Pencil,
   RefreshCw,
+  SkipBack,
+  SkipForward,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -25,6 +29,12 @@ import {
   TransactionCategory,
   TransactionType,
 } from "@/lib/types";
+import {
+  clampPage,
+  getPageWindow,
+  getTotalPages,
+  paginate,
+} from "@/lib/pagination";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import MonthlySummaryExport from "./monthly-summary-export";
 import TelegramSettings from "./telegram-settings";
@@ -76,6 +86,7 @@ export default function Home() {
   const [emailConfirmedPopup, setEmailConfirmedPopup] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [typeFilter, setTypeFilter] = useState<"semua" | TransactionType>("semua");
+  const [page, setPage] = useState(1);
 
   const [draft, setDraft] = useState({
     tanggal: today(),
@@ -350,6 +361,22 @@ export default function Home() {
     [transactions, typeFilter]
   );
 
+  const totalPages = getTotalPages(visibleTransactions.length);
+  const currentPage = clampPage(page, totalPages);
+  const pageWindow = getPageWindow(currentPage, totalPages);
+  const pagedTransactions = useMemo(
+    () => paginate(visibleTransactions, currentPage),
+    [visibleTransactions, currentPage]
+  );
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  function goToPage(nextPage: number) {
+    setPage(clampPage(nextPage, totalPages));
+  }
+
   async function loadExportTransactions(): Promise<Transaction[] | null> {
     if (!supabase || !session?.user.id) return null;
 
@@ -532,6 +559,7 @@ export default function Home() {
         kategori: "Makanan",
       });
 
+      setPage(1);
       await loadTransactions();
     }
 
@@ -861,7 +889,10 @@ export default function Home() {
               <input
                 type="month"
                 value={month}
-                onChange={(e) => setMonth(e.target.value)}
+                onChange={(e) => {
+                  setMonth(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Pilih bulan"
               />
             </label>
@@ -1099,7 +1130,10 @@ export default function Home() {
                       className={
                         typeFilter === filter ? "active-filter" : ""
                       }
-                      onClick={() => setTypeFilter(filter)}
+                      onClick={() => {
+                        setTypeFilter(filter);
+                        setPage(1);
+                      }}
                     >
                       {filter === "semua"
                         ? "Semua"
@@ -1203,7 +1237,7 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="transaction-list">
-                  {visibleTransactions.map((item) => (
+                  {pagedTransactions.map((item) => (
                     <div className="transaction-row" key={item.id}>
                       <span className={`transaction-icon ${item.tipe}`}>
                         {item.tipe === "pemasukan" ? (
@@ -1260,6 +1294,78 @@ export default function Home() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {visibleTransactions.length > 0 && totalPages > 1 && (
+                <div className="transaction-pagination">
+                  <nav
+                    className="pagination-controls"
+                    aria-label="Navigasi halaman riwayat transaksi"
+                  >
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(1)}
+                      disabled={currentPage === 1}
+                      title="Halaman pertama"
+                      aria-label="Halaman pertama"
+                    >
+                      <SkipBack size={15} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      title="Halaman sebelumnya"
+                      aria-label="Halaman sebelumnya"
+                    >
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </button>
+
+                    {pageWindow.map((pageNumber) => (
+                      <button
+                        key={pageNumber}
+                        type="button"
+                        className={
+                          pageNumber === currentPage
+                            ? "pagination-button active"
+                            : "pagination-button"
+                        }
+                        onClick={() => goToPage(pageNumber)}
+                        aria-label={`Halaman ${pageNumber}`}
+                        aria-current={
+                          pageNumber === currentPage ? "page" : undefined
+                        }
+                      >
+                        {pageNumber}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      title="Halaman berikutnya"
+                      aria-label="Halaman berikutnya"
+                    >
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(totalPages)}
+                      disabled={currentPage === totalPages}
+                      title="Halaman terakhir"
+                      aria-label="Halaman terakhir"
+                    >
+                      <SkipForward size={15} aria-hidden="true" />
+                    </button>
+                  </nav>
                 </div>
               )}
             </article>
