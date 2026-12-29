@@ -7,22 +7,37 @@ import {
   ArrowUpRight,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   LogOut,
   Plus,
+  Pencil,
   RefreshCw,
+  SkipBack,
+  SkipForward,
   Trash2,
   Wallet,
 } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
 import Link from "next/link";
+import BrandMark from "./brand-mark";
+import ThemeToggle from "./theme-toggle";
 import {
   CATEGORIES,
   Transaction,
   TransactionCategory,
   TransactionType,
 } from "@/lib/types";
+import {
+  clampPage,
+  getPageWindow,
+  getTotalPages,
+  paginate,
+} from "@/lib/pagination";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import MonthlySummaryExport from "./monthly-summary-export";
+import TelegramSettings from "./telegram-settings";
 
 const currency = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -52,10 +67,26 @@ export default function Home() {
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [editDraft, setEditDraft] = useState({
+    tanggal: "",
+    jumlah: "",
+    deskripsi: "",
+    kategori: "Makanan" as TransactionCategory,
+  });
+  const [updatingTransaction, setUpdatingTransaction] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [openingBalance, setOpeningBalance] = useState(0);
+  const [openingBalanceInput, setOpeningBalanceInput] = useState("0");
+  const [loadingOpeningBalance, setLoadingOpeningBalance] = useState(false);
+  const [savingOpeningBalance, setSavingOpeningBalance] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [pendingEmailConfirmation, setPendingEmailConfirmation] = useState(false);
+  const [emailConfirmedPopup, setEmailConfirmedPopup] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [typeFilter, setTypeFilter] = useState<"semua" | TransactionType>("semua");
+  const [page, setPage] = useState(1);
 
   const [draft, setDraft] = useState({
     tanggal: today(),
@@ -97,6 +128,44 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get("confirmed") !== "1") return;
+
+    params.delete("confirmed");
+    const query = params.toString();
+
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+    );
+    setPendingEmailConfirmation(true);
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !pendingEmailConfirmation) return;
+
+    if (session) {
+      setEmailConfirmedPopup(true);
+    }
+
+    setPendingEmailConfirmation(false);
+  }, [authReady, pendingEmailConfirmation, session]);
+
+  useEffect(() => {
+    if (!emailConfirmedPopup) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEmailConfirmedPopup(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [emailConfirmedPopup]);
 
   const loadTransactions = useCallback(async () => {
     if (!supabase || !session?.user.id) return;
@@ -176,7 +245,113 @@ export default function Home() {
 
   const income = summary?.totalPemasukan ?? 0;
   const expense = summary?.totalPengeluaran ?? 0;
-  const balance = income - expense;
+  const balance = openingBalance + income - expense;
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) return;
+    const client = supabase;
+
+    let active = true;
+    const loadOpeningBalance = async () => {
+      setOpeningBalance(0);
+      setOpeningBalanceInput("0");
+      setLoadingOpeningBalance(true);
+      const { data, error: queryError } = await client
+        .from("monthly_balances")
+        .select("opening_balance")
+        .eq("user_id", session.user.id)
+        .eq("month", `${month}-01`)
+        .maybeSingle();
+
+      if (!active) return;
+      if (queryError) {
+        setError(`Gagal memuat saldo awal: ${queryError.message}`);
+      } else {
+        const amount = data ? Number(data.opening_balance) : 0;
+        setOpeningBalance(amount);
+        setOpeningBalanceInput(String(amount));
+      }
+      setLoadingOpeningBalance(false);
+    };
+
+    void loadOpeningBalance();
+    return () => { active = false; };
+  }, [session?.user.id, month]);
+
+  async function saveOpeningBalance(value: number): Promise<boolean> {
+    if (!supabase || !session?.user.id) return false;
+    const { error: saveError } = await supabase
+      .from("monthly_balances")
+      .upsert(
+        { user_id: session.user.id, month: `${month}-01`, opening_balance: value },
+        { onConflict: "user_id,month" }
+      );
+
+    if (saveError) {
+      setError(`Gagal menyimpan saldo awal: ${saveError.message}`);
+      return false;
+    }
+    setOpeningBalance(value);
+    setOpeningBalanceInput(String(value));
+    return true;
+  }
+
+  async function handleSaveOpeningBalance() {
+    const amount = Number(openingBalanceInput);
+    if (!Number.isFinite(amount)) {
+      setError("Saldo awal harus berupa angka yang valid.");
+      return;
+    }
+
+    setSavingOpeningBalance(true);
+    setError("");
+    setMessage("");
+    const saved = await saveOpeningBalance(amount);
+    if (saved) setMessage("Saldo awal berhasil disimpan.");
+    setSavingOpeningBalance(false);
+  }
+
+  async function handleImportPreviousClosingBalance() {
+    if (!supabase || !session?.user.id) return;
+
+    const [year, monthNumber] = month.split("-").map(Number);
+    const previousDate = new Date(Date.UTC(year, monthNumber - 2, 1));
+    const previousMonth = `${previousDate.getUTCFullYear()}-${String(previousDate.getUTCMonth() + 1).padStart(2, "0")}`;
+    const previousMonthStart = `${previousMonth}-01`;
+
+    setSavingOpeningBalance(true);
+    setError("");
+    setMessage("");
+
+    const [{ data: previousOpeningRow, error: openingError }, { data: previousSummary, error: summaryError }] =
+      await Promise.all([
+        supabase
+          .from("monthly_balances")
+          .select("opening_balance")
+          .eq("user_id", session.user.id)
+          .eq("month", previousMonthStart)
+          .maybeSingle(),
+        supabase.rpc("get_monthly_transaction_summary", { p_month: previousMonthStart }),
+      ]);
+
+    if (openingError || summaryError) {
+      setError(`Gagal mengambil saldo akhir bulan sebelumnya: ${openingError?.message ?? summaryError?.message}`);
+      setSavingOpeningBalance(false);
+      return;
+    }
+
+    const previousSummaryRow = Array.isArray(previousSummary) ? previousSummary[0] : null;
+    const previousOpening = previousOpeningRow ? Number(previousOpeningRow.opening_balance) : 0;
+    const previousIncome = Number(previousSummaryRow?.total_pemasukan ?? 0);
+    const previousExpense = Number(previousSummaryRow?.total_pengeluaran ?? 0);
+    const previousClosing = previousOpening + previousIncome - previousExpense;
+
+    const saved = await saveOpeningBalance(previousClosing);
+    if (saved) {
+      setMessage(`Saldo akhir ${previousMonth} berhasil diambil sebagai saldo awal ${month}.`);
+    }
+    setSavingOpeningBalance(false);
+  }
 
   const visibleTransactions = useMemo(
     () =>
@@ -185,6 +360,63 @@ export default function Home() {
       ),
     [transactions, typeFilter]
   );
+
+  const totalPages = getTotalPages(visibleTransactions.length);
+  const currentPage = clampPage(page, totalPages);
+  const pageWindow = getPageWindow(currentPage, totalPages);
+  const pagedTransactions = useMemo(
+    () => paginate(visibleTransactions, currentPage),
+    [visibleTransactions, currentPage]
+  );
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  function goToPage(nextPage: number) {
+    setPage(clampPage(nextPage, totalPages));
+  }
+
+  async function loadExportTransactions(): Promise<Transaction[] | null> {
+    if (!supabase || !session?.user.id) return null;
+
+    setExporting(true);
+    setError("");
+
+    const startDate = `${month}-01`;
+    const [year, monthNumber] = month.split("-").map(Number);
+    const endDate = `${monthNumber === 12 ? year + 1 : year}-${String(monthNumber === 12 ? 1 : monthNumber + 1).padStart(2, "0")}-01`;
+    const pageSize = 1000;
+    const allRows: Transaction[] = [];
+
+    try {
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error: queryError } = await supabase
+          .from("transactions")
+          .select("id,user_id,tanggal,tipe,jumlah,deskripsi,kategori,created_at")
+          .eq("user_id", session.user.id)
+          .gte("tanggal", startDate)
+          .lt("tanggal", endDate)
+          .order("tanggal", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+
+        if (queryError) {
+          setError(`Gagal memuat transaksi untuk laporan: ${queryError.message}`);
+          return null;
+        }
+
+        const rows = (data ?? []) as Transaction[];
+        allRows.push(...rows);
+
+        if (rows.length < pageSize) break;
+      }
+
+      return allRows;
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,6 +470,9 @@ export default function Home() {
         ? await supabase.auth.signUp({
             email: email.trim(),
             password,
+            options: {
+              emailRedirectTo: `${window.location.origin}/?confirmed=1`,
+            },
           })
         : await supabase.auth.signInWithPassword({
             email: email.trim(),
@@ -251,9 +486,16 @@ export default function Home() {
           ? "Email atau kata sandi salah. Lupa password? Silahkan klik tombol lupa password."
           : result.error.message
       );
+    } else if (
+      authMode === "signup" &&
+      result.data.user?.identities?.length === 0
+    ) {
+      setError(
+        "Email sudah terdaftar. Silakan masuk atau gunakan fitur lupa password."
+      );
     } else if (authMode === "signup" && !result.data.session) {
       setMessage(
-        "Akun dibuat. Periksa email untuk konfirmasi jika konfirmasi email diaktifkan di Supabase."
+        "Akun dibuat. Cek inbox/folder spam Anda untuk email konfirmasi."
       );
     } else {
       setMessage("Berhasil masuk.");
@@ -317,10 +559,79 @@ export default function Home() {
         kategori: "Makanan",
       });
 
+      setPage(1);
       await loadTransactions();
     }
 
     setSaving(false);
+  }
+
+  function handleEditOpen(item: Transaction) {
+    setEditingTransaction(item);
+    setEditDraft({
+      tanggal: item.tanggal,
+      jumlah: String(item.jumlah),
+      deskripsi: item.deskripsi,
+      kategori: item.kategori,
+    });
+    setError("");
+    setMessage("");
+  }
+
+  function handleEditCancel() {
+    if (updatingTransaction) return;
+    setEditingTransaction(null);
+  }
+
+  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!supabase || !session?.user.id || !editingTransaction) return;
+
+    const amount = Number(editDraft.jumlah);
+    const description = editDraft.deskripsi.trim();
+
+    if (!editDraft.tanggal) {
+      setError("Tanggal wajib diisi.");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Jumlah harus lebih besar dari 0.");
+      return;
+    }
+    if (!description || description.length > 500) {
+      setError("Deskripsi wajib diisi dan maksimal 500 karakter.");
+      return;
+    }
+
+    setUpdatingTransaction(true);
+    setError("");
+    setMessage("");
+
+    const { data, error: updateError } = await supabase
+      .from("transactions")
+      .update({
+        tanggal: editDraft.tanggal,
+        jumlah: amount,
+        deskripsi: description,
+        kategori: editDraft.kategori,
+      })
+      .eq("id", editingTransaction.id)
+      .eq("user_id", session.user.id)
+      .select("id")
+      .single();
+
+    if (updateError) {
+      setError(`Gagal memperbarui transaksi di Supabase: ${updateError.message}`);
+    } else if (!data) {
+      setError("Transaksi tidak ditemukan atau tidak memiliki akses untuk mengubahnya.");
+    } else {
+      setEditingTransaction(null);
+      setMessage("Transaksi berhasil diperbarui dan disimpan ke Supabase.");
+      await loadTransactions();
+    }
+
+    setUpdatingTransaction(false);
   }
 
   async function handleDelete(item: Transaction) {
@@ -348,29 +659,32 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <Link className="brand" href="/" aria-label="Catatan Keuangan">
+        <Link className="brand" href="/" aria-label="Pencatat Keuanganku">
           <span className="brand-mark">
-            <Wallet size={21} />
+            <BrandMark size={28} />
           </span>
           <span>
-            <strong>Catatan Keuangan</strong>
+            <strong>Pencatat Keuanganku</strong>
             <small>Keuangan lebih teratur</small>
           </span>
         </Link>
 
-        {session && (
-          <div className="account">
-            <span className="user-email">{session.user.email}</span>
-            <button
-              className="icon-button"
-              onClick={handleLogout}
-              title="Keluar"
-              aria-label="Keluar"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        )}
+        <div className="account">
+          <ThemeToggle />
+          {session && (
+            <>
+              <span className="user-email">{session.user.email}</span>
+              <button
+                className="icon-button"
+                onClick={handleLogout}
+                title="Keluar"
+                aria-label="Keluar"
+              >
+                <LogOut size={18} />
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       {!isSupabaseConfigured ? (
@@ -575,13 +889,50 @@ export default function Home() {
               <input
                 type="month"
                 value={month}
-                onChange={(e) => setMonth(e.target.value)}
+                onChange={(e) => {
+                  setMonth(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Pilih bulan"
               />
             </label>
+            <MonthlySummaryExport
+              month={month}
+              income={income}
+              expense={expense}
+              openingBalance={openingBalance}
+              balance={balance}
+              loadTransactions={loadExportTransactions}
+              exporting={exporting}
+            />
           </section>
 
           <section className="summary-grid">
+            <article className="summary-card opening-balance-card">
+              <div className="summary-label">
+                Saldo awal
+                <span className="metric-icon net"><Wallet size={18} /></span>
+              </div>
+              <input
+                className="opening-balance-input"
+                type="number"
+                step="1"
+                value={openingBalanceInput}
+                onChange={(event) => setOpeningBalanceInput(event.target.value)}
+                aria-label="Saldo awal bulan"
+                disabled={loadingOpeningBalance || savingOpeningBalance}
+              />
+              <div className="opening-balance-actions">
+                <button type="button" className="export-button" onClick={() => void handleSaveOpeningBalance()} disabled={loadingOpeningBalance || savingOpeningBalance}>
+                  Simpan saldo awal
+                </button>
+                <button type="button" className="export-button" onClick={() => void handleImportPreviousClosingBalance()} disabled={loadingOpeningBalance || savingOpeningBalance}>
+                  Ambil saldo bulan lalu
+                </button>
+              </div>
+              <small>{loadingOpeningBalance ? "Memuat saldo awal…" : "Bisa diisi manual atau diambil dari saldo akhir bulan sebelumnya."}</small>
+            </article>
+
             <article className="summary-card">
               <div className="summary-label">
                 Total pemasukan
@@ -606,15 +957,17 @@ export default function Home() {
 
             <article className="summary-card balance-card">
               <div className="summary-label">
-                Selisih bersih
+                Saldo akhir
                 <span className="metric-icon net">
                   <Wallet size={18} />
                 </span>
               </div>
               <strong>{currency.format(balance)}</strong>
-              <small>Pemasukan dikurangi pengeluaran</small>
+              <small>Saldo awal + pemasukan - pengeluaran</small>
             </article>
           </section>
+
+          <TelegramSettings session={session} />
 
           <section className="content-grid">
             <article className="panel form-panel">
@@ -777,7 +1130,10 @@ export default function Home() {
                       className={
                         typeFilter === filter ? "active-filter" : ""
                       }
-                      onClick={() => setTypeFilter(filter)}
+                      onClick={() => {
+                        setTypeFilter(filter);
+                        setPage(1);
+                      }}
                     >
                       {filter === "semua"
                         ? "Semua"
@@ -788,6 +1144,82 @@ export default function Home() {
                   )
                 )}
               </div>
+
+              {editingTransaction && (
+                <form className="edit-transaction-form stack-form" onSubmit={handleSaveEdit}>
+                  <div className="edit-form-heading">
+                    <div>
+                      <h3>Edit transaksi</h3>
+                      <p>Perubahan akan disimpan ke database Supabase.</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      onClick={handleEditCancel}
+                      disabled={updatingTransaction}
+                      aria-label="Tutup form edit"
+                      title="Tutup"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <label>
+                    Tanggal
+                    <input
+                      type="date"
+                      required
+                      value={editDraft.tanggal}
+                      onChange={(event) => setEditDraft({ ...editDraft, tanggal: event.target.value })}
+                    />
+                  </label>
+
+                  <label>
+                    Jumlah (Rp)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      step="1"
+                      required
+                      value={editDraft.jumlah}
+                      onChange={(event) => setEditDraft({ ...editDraft, jumlah: event.target.value })}
+                    />
+                  </label>
+
+                  <label>
+                    Deskripsi
+                    <input
+                      maxLength={500}
+                      required
+                      value={editDraft.deskripsi}
+                      onChange={(event) => setEditDraft({ ...editDraft, deskripsi: event.target.value })}
+                    />
+                  </label>
+
+                  <label>
+                    Kategori
+                    <select
+                      value={editDraft.kategori}
+                      onChange={(event) => setEditDraft({ ...editDraft, kategori: event.target.value as TransactionCategory })}
+                    >
+                      {CATEGORIES.map((category) => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {error && <p className="notice error">{error}</p>}
+                  <div className="edit-form-actions">
+                    <button type="button" className="export-button" onClick={handleEditCancel} disabled={updatingTransaction}>
+                      Batal
+                    </button>
+                    <button type="submit" className="primary-button" disabled={updatingTransaction}>
+                      {updatingTransaction ? "Menyimpan perubahan…" : "Simpan perubahan"}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {loading && transactions.length === 0 ? (
                 <div className="empty-state">
@@ -805,7 +1237,7 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="transaction-list">
-                  {visibleTransactions.map((item) => (
+                  {pagedTransactions.map((item) => (
                     <div className="transaction-row" key={item.id}>
                       <span className={`transaction-icon ${item.tipe}`}>
                         {item.tipe === "pemasukan" ? (
@@ -841,26 +1273,139 @@ export default function Home() {
                           {currency.format(Number(item.jumlah))}
                         </strong>
 
-                        <button
-                          className="delete-button"
-                          onClick={() => void handleDelete(item)}
-                          title="Hapus transaksi"
-                          aria-label={`Hapus ${item.deskripsi}`}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        <div className="transaction-actions">
+                          <button
+                            className="edit-button"
+                            onClick={() => handleEditOpen(item)}
+                            title="Edit transaksi"
+                            aria-label={`Edit ${item.deskripsi}`}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            className="delete-button"
+                            onClick={() => void handleDelete(item)}
+                            title="Hapus transaksi"
+                            aria-label={`Hapus ${item.deskripsi}`}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {visibleTransactions.length > 0 && totalPages > 1 && (
+                <div className="transaction-pagination">
+                  <nav
+                    className="pagination-controls"
+                    aria-label="Navigasi halaman riwayat transaksi"
+                  >
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(1)}
+                      disabled={currentPage === 1}
+                      title="Halaman pertama"
+                      aria-label="Halaman pertama"
+                    >
+                      <SkipBack size={15} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      title="Halaman sebelumnya"
+                      aria-label="Halaman sebelumnya"
+                    >
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </button>
+
+                    {pageWindow.map((pageNumber) => (
+                      <button
+                        key={pageNumber}
+                        type="button"
+                        className={
+                          pageNumber === currentPage
+                            ? "pagination-button active"
+                            : "pagination-button"
+                        }
+                        onClick={() => goToPage(pageNumber)}
+                        aria-label={`Halaman ${pageNumber}`}
+                        aria-current={
+                          pageNumber === currentPage ? "page" : undefined
+                        }
+                      >
+                        {pageNumber}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      title="Halaman berikutnya"
+                      aria-label="Halaman berikutnya"
+                    >
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="pagination-button"
+                      onClick={() => goToPage(totalPages)}
+                      disabled={currentPage === totalPages}
+                      title="Halaman terakhir"
+                      aria-label="Halaman terakhir"
+                    >
+                      <SkipForward size={15} aria-hidden="true" />
+                    </button>
+                  </nav>
                 </div>
               )}
             </article>
           </section>
 
           <footer className="app-footer">
-            Catatan Keuangan <span>·</span> Data Anda disimpan di Supabase
+            Pencatat Keuanganku <span>·</span> Data Anda disimpan di Supabase
           </footer>
         </>
+      )}
+
+      {emailConfirmedPopup && (
+        <div
+          className="popup-backdrop"
+          role="presentation"
+          onClick={() => setEmailConfirmedPopup(false)}
+        >
+          <div
+            className="popup-card"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="email-confirmed-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="popup-icon" aria-hidden="true">
+              <Check size={22} />
+            </span>
+            <h2 id="email-confirmed-title">
+              Terimakasih sudah konfirmasi email
+            </h2>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => setEmailConfirmedPopup(false)}
+              autoFocus
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
       )}
     </main>
   );
