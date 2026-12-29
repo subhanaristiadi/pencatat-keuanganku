@@ -461,7 +461,7 @@ export default function Home() {
       );
     } else if (authMode === "signup" && !result.data.session) {
       setMessage(
-        "Akun dibuat. Periksa email untuk konfirmasi."
+        "Akun dibuat. Cek inbox/folder spam Anda untuk email konfirmasi."
       );
     } else {
       setMessage("Berhasil masuk.");
