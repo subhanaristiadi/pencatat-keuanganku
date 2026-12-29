@@ -12,6 +12,13 @@
 
 Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confirm email** aktif, pendaftaran dapat memerlukan klik tautan konfirmasi sebelum sesi login tersedia.
 
+Agar tautan konfirmasi mengarah kembali ke aplikasi dan bukan ke `localhost`, atur **Authentication → URL Configuration**:
+
+- **Site URL**: `https://pencatat-keuanganku.vercel.app`
+- **Redirect URLs**: `https://pencatat-keuanganku.vercel.app/**` dan `http://localhost:3000/**`
+
+Aplikasi mengirim `emailRedirectTo` saat daftar dan `redirectTo` saat lupa password, memakai origin browser yang sedang dipakai. Jika URL tersebut tidak ada di daftar Redirect URLs, Supabase mengabaikannya dan memakai Site URL.
+
 ### Reset kata sandi dan URL redirect
 
 Fitur **Lupa password** mengirim email reset melalui Supabase dan mengarahkan pengguna kembali ke aplikasi untuk memilih kata sandi baru. Konfigurasikan berikut pada **Authentication → URL Configuration** sebelum pengujian:
