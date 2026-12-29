@@ -459,6 +459,13 @@ export default function Home() {
           ? "Email atau kata sandi salah. Lupa password? Silahkan klik tombol lupa password."
           : result.error.message
       );
+    } else if (
+      authMode === "signup" &&
+      result.data.user?.identities?.length === 0
+    ) {
+      setError(
+        "Email sudah terdaftar. Silakan masuk atau gunakan fitur lupa password."
+      );
     } else if (authMode === "signup" && !result.data.session) {
       setMessage(
         "Akun dibuat. Cek inbox/folder spam Anda untuk email konfirmasi."
