@@ -17,6 +17,8 @@ Agar tautan konfirmasi mengarah kembali ke aplikasi dan bukan ke `localhost`, at
 - **Site URL**: `https://pencatat-keuanganku.vercel.app`
 - **Redirect URLs**: `https://pencatat-keuanganku.vercel.app/**` dan `http://localhost:3000/**`
 
+Pengiriman email auth memakai custom SMTP Brevo (Authentication → Emails → SMTP Settings). Template **Confirm sign up** sudah diterjemahkan ke bahasa Indonesia dengan label tautan "Konfirmasi email". Tautan konfirmasi mengarah ke `/?confirmed=1`; setelah sesi terbentuk, aplikasi menghapus parameter tersebut dan menampilkan pop-up "Terimakasih sudah konfirmasi email".
+
 Aplikasi mengirim `emailRedirectTo` saat daftar dan `redirectTo` saat lupa password, memakai origin browser yang sedang dipakai. Jika URL tersebut tidak ada di daftar Redirect URLs, Supabase mengabaikannya dan memakai Site URL.
 
 ### Reset kata sandi dan URL redirect
