@@ -421,7 +421,7 @@ export default function Home() {
       );
     } else if (authMode === "signup" && !result.data.session) {
       setMessage(
-        "Akun dibuat. Periksa email untuk konfirmasi jika konfirmasi email diaktifkan di Supabase."
+        "Akun dibuat. Periksa email untuk konfirmasi."
       );
     } else {
       setMessage("Berhasil masuk.");
