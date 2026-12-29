@@ -1,5 +1,7 @@
 # Data Schema
 
+> Project: [pencatat-keuanganku](https://github.com/subhanaristiadi/pencatat-keuanganku)
+
 ## Information Extractor output
 
 | Field | Type shown in workflow schema | Required | Rule |

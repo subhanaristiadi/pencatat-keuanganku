@@ -1,5 +1,7 @@
 # Setup dan pengujian aplikasi web
 
+> Project: [pencatat-keuanganku](https://github.com/subhanaristiadi/pencatat-keuanganku)
+
 ## 1. Supabase
 
 1. Buat project Supabase.
@@ -11,6 +13,15 @@
 ### Authentication
 
 Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confirm email** aktif, pendaftaran dapat memerlukan klik tautan konfirmasi sebelum sesi login tersedia. Untuk deployment, atur Site URL dan Redirect URLs agar sesuai dengan domain produksi dan lokal yang digunakan.
+
+Nilai yang benar untuk project ini:
+
+- **Site URL**: `https://pencatat-keuanganku.vercel.app`
+- **Redirect URLs**: `https://pencatat-keuanganku.vercel.app/**` dan `http://localhost:3000/**`
+
+Pengiriman email auth memakai custom SMTP Brevo (Authentication → Emails → SMTP Settings). Template **Confirm sign up** sudah diterjemahkan ke bahasa Indonesia dengan label tautan "Konfirmasi email". Tautan konfirmasi mengarah ke `/?confirmed=1`; setelah sesi terbentuk, aplikasi menghapus parameter tersebut dan menampilkan pop-up "Terimakasih sudah konfirmasi email".
+
+Aplikasi mengirim `emailRedirectTo` saat daftar dan `redirectTo` saat lupa password, memakai origin browser yang sedang dipakai. Jika URL tersebut tidak ada di daftar Redirect URLs, Supabase mengabaikannya dan memakai Site URL.
 
 ## 2. Environment lokal
 
@@ -37,14 +48,27 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Halaman menampilkan panduan setup jika environment Supabase belum diisi.
 - [ ] Pengguna dapat mendaftar dan masuk.
 - [ ] Pesan konfirmasi email ditampilkan jika Supabase belum langsung membuat sesi.
+- [ ] Header menampilkan logo Tunas Koin dan wordmark "Pencatat Keuanganku" di desktop dan ponsel.
+- [ ] Tab browser menampilkan favicon Tunas Koin dari `/icon.svg`.
 - [ ] Pengeluaran dapat disimpan dengan tanggal, jumlah, deskripsi, dan kategori yang valid.
 - [ ] Pemasukan dapat disimpan.
 - [ ] Jumlah nol atau negatif ditolak oleh UI dan database.
 - [ ] Tipe dan kategori di luar closed list ditolak oleh database constraint.
 - [ ] Ringkasan bulanan menjumlahkan pemasukan dan pengeluaran dengan benar, termasuk saat jumlah transaksi lebih dari 500.
 - [ ] RPC `get_monthly_transaction_summary` berhasil dipanggil oleh akun authenticated dan tidak mengembalikan transaksi akun lain.
-- [ ] Mengubah bulan memperbarui ringkasan dan riwayat.
+- [ ] Mengubah bulan memperbarui ringkasan, riwayat, dan saldo awal bulan tersebut.
+- [ ] Saldo awal dapat diisi manual dan disimpan, lalu tetap tersedia setelah refresh/login ulang.
+- [ ] Tombol ambil saldo bulan lalu menghitung saldo akhir bulan sebelumnya (saldo awal + pemasukan - pengeluaran) dan menyimpannya sebagai saldo awal bulan aktif.
+- [ ] Saldo akhir sama dengan saldo awal + total pemasukan - total pengeluaran.
+- [ ] Bulan pertama tanpa saldo awal tersimpan menggunakan saldo awal Rp0 sampai pengguna mengisinya.
+- [ ] Saldo awal dan saldo akhir tercantum pada ekspor Excel (`.xlsx`).
 - [ ] Filter pemasukan/pengeluaran bekerja.
+- [ ] Pengguna dapat mengedit tanggal, jumlah, deskripsi, dan kategori transaksinya sendiri.
+- [ ] Simpan edit menjalankan `UPDATE` ke `public.transactions` dengan filter `id` transaksi dan `user_id` pengguna aktif.
+- [ ] Setelah edit berhasil, riwayat dan ringkasan bulanan dimuat ulang dari Supabase.
+- [ ] Setelah browser di-refresh atau pengguna login ulang, nilai transaksi hasil edit tetap tersimpan.
+- [ ] Jika tanggal transaksi dipindahkan ke bulan lain, transaksi tidak lagi muncul pada daftar bulan asal dan muncul pada daftar bulan tujuan.
+- [ ] Akun A tidak dapat mengedit transaksi milik akun B melalui API Supabase.
 - [ ] Pengguna dapat menghapus transaksinya sendiri setelah konfirmasi.
 - [ ] Akun A tidak dapat membaca, mengubah, atau menghapus data akun B melalui API Supabase.
 - [ ] Setelah logout lalu login kembali, data akun yang benar dimuat.
@@ -62,7 +86,13 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 ## Catatan implementasi
 
 - Riwayat menampilkan maksimal 500 transaksi terbaru untuk bulan yang dipilih. Total pemasukan, pengeluaran, dan jumlah transaksi dihitung melalui RPC `get_monthly_transaction_summary(date)` di PostgreSQL, sehingga total bulanan tidak dibatasi jumlah baris yang ditampilkan. Fungsi memakai `SECURITY INVOKER` dan tetap mengikuti RLS. Jalankan ulang seluruh `supabase/schema.sql` pada project yang sudah memiliki skema lama agar fungsi RPC tersedia.
+- Tabel `monthly_balances` menyimpan `opening_balance` per `user_id` dan bulan (tanggal hari pertama bulan). Terapkan perubahan `supabase/schema.sql` pada project Supabase yang sudah ada sebelum menguji fitur saldo.
+- Saldo akhir dihitung di aplikasi dari saldo awal + total pemasukan - total pengeluaran; tidak disimpan sebagai angka terpisah. Tombol ambil bulan sebelumnya menghitung saldo akhir bulan kalender sebelumnya lalu menyimpannya sebagai saldo awal bulan aktif.
 - Tanggal ditampilkan menggunakan tanggal kalender dari database; aplikasi belum memiliki dukungan multi-currency.
 - Input jumlah saat ini berupa bilangan bulat rupiah di UI, walaupun kolom database mendukung dua angka desimal.
-- Belum ada fitur edit transaksi, ekspor CSV, pencarian deskripsi, atau pengaturan anggaran.
+- Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran.
+- Fitur edit transaksi hanya mengubah `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `tipe`, `id`, `user_id`, dan `created_at` tidak diubah melalui form edit.
+- Update transaksi dilakukan dari browser menggunakan Supabase client yang memakai sesi pengguna. Keberhasilan update bergantung pada autentikasi, privilege tabel, dan RLS `UPDATE` yang benar pada project Supabase aktif.
+- Verifikasi pengguna bahwa sinkronisasi hasil edit sudah berjalan baik di Supabase; checklist tetap perlu dijalankan kembali setelah perubahan kode atau konfigurasi.
 - Source sudah ditambahkan ke repository, tetapi build dan uji integrasi perlu dijalankan setelah clone pada environment yang memiliki Node.js dan project Supabase.
+- Logo Tunas Koin berada di `app/brand-mark.tsx` (mark header) serta `app/icon.svg` dan `app/apple-icon.png` (favicon/app icon). Mark memakai `currentColor` sehingga mengikuti warna teks `.brand-mark`; latarnya mengikuti variabel `--button-bg` (`#176b55` pada mode terang, `#21795e` pada mode gelap).

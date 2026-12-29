@@ -1,5 +1,7 @@
 # Current Workflow Reference
 
+> Project: [pencatat-keuanganku](https://github.com/subhanaristiadi/pencatat-keuanganku)
+
 Source of truth: the user-supplied `Catatan Keuangan Aris Telegram.json` attached on 2026-10-28.
 
 ## Node map

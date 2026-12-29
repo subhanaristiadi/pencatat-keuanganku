@@ -1,5 +1,7 @@
 # Security and Publishing Checklist
 
+> Project: [pencatat-keuanganku](https://github.com/subhanaristiadi/pencatat-keuanganku)
+
 This repository is public. Treat every committed file as readable by anyone.
 
 ## Never commit

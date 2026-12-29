@@ -1,5 +1,7 @@
 # Testing Checklist
 
+> Project: [pencatat-keuanganku](https://github.com/subhanaristiadi/pencatat-keuanganku)
+
 Use a test Telegram chat and test spreadsheet first. Inspect the actual n8n node outputs and resulting sheet rows; workflow completion alone is not sufficient evidence of correct behavior.
 
 ## Transaction parsing
