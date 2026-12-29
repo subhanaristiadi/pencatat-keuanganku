@@ -930,7 +930,7 @@ export default function Home() {
                   Ambil saldo bulan lalu
                 </button>
               </div>
-              <small>{loadingOpeningBalance ? "Memuat saldo awal…" : "Bisa diisi manual atau diambil dari saldo akhir bulan sebelumnya."}</small>
+              <small>{loadingOpeningBalance ? "Memuat saldo awal…" : "Bisa diisi manual atau ambil saldo akhir bulan lalu."}</small>
             </article>
 
             <article className="summary-card">
