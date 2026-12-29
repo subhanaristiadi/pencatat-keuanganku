@@ -250,3 +250,8 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
   .telegram-panel-heading { flex-wrap: wrap; }
   .telegram-heading-actions { width: 100%; justify-content: space-between; }
 }
+.popup-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(16, 24, 32, .55); backdrop-filter: blur(2px); }
+.popup-card { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 24px 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgba(16, 24, 32, .25); text-align: center; }
+.popup-card h2 { margin: 0; font-size: 17px; line-height: 1.4; }
+.popup-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--green-bg); color: var(--green); }
+.popup-card .primary-button { margin-top: 4px; }
