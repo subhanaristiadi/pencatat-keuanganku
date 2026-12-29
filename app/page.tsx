@@ -72,6 +72,8 @@ export default function Home() {
   const [savingOpeningBalance, setSavingOpeningBalance] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [pendingEmailConfirmation, setPendingEmailConfirmation] = useState(false);
+  const [emailConfirmedPopup, setEmailConfirmedPopup] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [typeFilter, setTypeFilter] = useState<"semua" | TransactionType>("semua");
 
@@ -115,6 +117,44 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get("confirmed") !== "1") return;
+
+    params.delete("confirmed");
+    const query = params.toString();
+
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+    );
+    setPendingEmailConfirmation(true);
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !pendingEmailConfirmation) return;
+
+    if (session) {
+      setEmailConfirmedPopup(true);
+    }
+
+    setPendingEmailConfirmation(false);
+  }, [authReady, pendingEmailConfirmation, session]);
+
+  useEffect(() => {
+    if (!emailConfirmedPopup) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEmailConfirmedPopup(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [emailConfirmedPopup]);
 
   const loadTransactions = useCallback(async () => {
     if (!supabase || !session?.user.id) return;
@@ -404,7 +444,7 @@ export default function Home() {
             email: email.trim(),
             password,
             options: {
-              emailRedirectTo: `${window.location.origin}/`,
+              emailRedirectTo: `${window.location.origin}/?confirmed=1`,
             },
           })
         : await supabase.auth.signInWithPassword({
@@ -1222,6 +1262,37 @@ export default function Home() {
             Pencatat Keuanganku <span>·</span> Data Anda disimpan di Supabase
           </footer>
         </>
+      )}
+
+      {emailConfirmedPopup && (
+        <div
+          className="popup-backdrop"
+          role="presentation"
+          onClick={() => setEmailConfirmedPopup(false)}
+        >
+          <div
+            className="popup-card"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="email-confirmed-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="popup-icon" aria-hidden="true">
+              <Check size={22} />
+            </span>
+            <h2 id="email-confirmed-title">
+              Terimakasih sudah konfirmasi email
+            </h2>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => setEmailConfirmedPopup(false)}
+              autoFocus
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
       )}
     </main>
   );
