@@ -22,6 +22,7 @@ import {
 import { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import BrandMark from "./brand-mark";
+import SiteFooter from "./site-footer";
 import ThemeToggle from "./theme-toggle";
 import {
   CATEGORIES,
@@ -806,6 +807,15 @@ export default function Home() {
               {error && <p className="notice error">{error}</p>}
               {message && <p className="notice success">{message}</p>}
 
+              {authMode === "signup" && (
+                <p className="auth-consent">
+                  Dengan membuat akun, Anda menyetujui{" "}
+                  <Link href="/syarat-ketentuan">Syarat &amp; Ketentuan</Link>{" "}
+                  dan{" "}
+                  <Link href="/kebijakan-privasi">Kebijakan Privasi</Link>.
+                </p>
+              )}
+
               <button
                 className="primary-button"
                 type="submit"
@@ -1382,12 +1392,10 @@ export default function Home() {
               )}
             </article>
           </section>
-
-          <footer className="app-footer">
-            Pencatat Keuanganku <span>·</span> Data Anda disimpan di Supabase
-          </footer>
         </>
       )}
+
+      <SiteFooter />
 
       {emailConfirmedPopup && (
         <div

@@ -14,6 +14,7 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Edit transaksi disimpan langsung ke `public.transactions` melalui operasi Supabase `UPDATE`; setelah berhasil, riwayat dan ringkasan bulanan dimuat ulang.
 - Ekspor laporan keuangan bulanan dalam format Excel (`.xlsx`).
 - **Dashboard Analitik** untuk bulan yang dipilih: tombol di samping **Laporan Bulanan** membuat dashboard HTML mandiri di tab baru (grafik arus kas harian, komposisi kategori, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi dan ringkasan harian, serta tombol cetak/PDF). Tema dashboard mengikuti tema aplikasi aktif saat dibuat.
+- Halaman **Kebijakan Privasi**, **Syarat & Ketentuan**, dan **Pusat Bantuan** yang dapat dibuka tanpa login melalui footer aplikasi. Tautan persetujuan juga ditampilkan saat mendaftar akun.
 - Row Level Security (RLS) agar pengguna hanya dapat membaca dan mengelola transaksinya sendiri.
 - Layout responsif untuk desktop dan ponsel.
 
@@ -116,10 +117,13 @@ Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Sal
 
 ```text
 app/                 UI dashboard, autentikasi, transaksi
+app/(informasi)/     Halaman Kebijakan Privasi, Syarat & Ketentuan, dan Pusat Bantuan
+app/site-footer.tsx  Footer tautan informasi di seluruh halaman aplikasi
 app/brand-mark.tsx   Mark logo Tunas Koin untuk header
 app/icon.svg         Favicon Tunas Koin
 app/apple-icon.png   App icon iOS 180x180
 lib/                 Supabase client, tipe data, generator dashboard analitik
+lib/site-info.ts     Kontak resmi dan konfigurasi tautan informasi
 public/analytics-dashboard-template.html  Template dashboard analitik (tanpa data nyata)
 supabase/schema.sql  Skema tabel, constraints, index, RLS
 docs/                Dokumentasi workflow dan testing

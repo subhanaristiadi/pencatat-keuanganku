@@ -1,0 +1,421 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import {
+  BarChart3,
+  ChevronDown,
+  LifeBuoy,
+  Mail,
+  ReceiptText,
+  Send,
+  ShieldCheck,
+  UserRound,
+  Wallet,
+} from "lucide-react";
+import { CONTACT_MAILTO, SITE_INFO } from "@/lib/site-info";
+
+export const metadata: Metadata = {
+  title: "Pusat Bantuan | Pencatat Keuanganku",
+  description:
+    "Jawaban atas pertanyaan umum tentang akun, transaksi, saldo, laporan, Dashboard Analitik, Telegram, dan privasi di Pencatat Keuanganku.",
+};
+
+const TOPICS = [
+  { href: "#akun", label: "Akun dan login" },
+  { href: "#transaksi", label: "Transaksi" },
+  { href: "#saldo", label: "Saldo" },
+  { href: "#laporan", label: "Laporan" },
+  { href: "#telegram", label: "Telegram" },
+  { href: "#privasi", label: "Privasi dan keamanan" },
+];
+
+function FaqItem({
+  question,
+  children,
+}: {
+  question: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="faq-item">
+      <summary>
+        <span>{question}</span>
+        <ChevronDown size={18} className="faq-chevron" aria-hidden="true" />
+      </summary>
+      <div className="faq-answer">{children}</div>
+    </details>
+  );
+}
+
+export default function HelpCenterPage() {
+  return (
+    <article className="info-page">
+      <header className="info-header">
+        <p className="eyebrow">PUSAT BANTUAN</p>
+        <h1>Ada yang bisa kami bantu?</h1>
+        <p className="info-lead">
+          Temukan jawaban atas pertanyaan umum tentang akun, transaksi, saldo,
+          laporan, dan integrasi Telegram.
+        </p>
+        <p className="info-meta">
+          Diperbarui:{" "}
+          <time dateTime={SITE_INFO.updatedIso}>{SITE_INFO.updatedLabel}</time>
+        </p>
+      </header>
+
+      <section className="help-contact" aria-labelledby="help-contact-title">
+        <span className="help-contact-icon" aria-hidden="true">
+          <LifeBuoy size={22} />
+        </span>
+        <div className="help-contact-body">
+          <h2 id="help-contact-title">Butuh bantuan langsung?</h2>
+          <p>
+            Kirim pertanyaan atau kendala Anda ke kontak resmi. Sertakan alamat
+            email akun dan langkah yang sudah dicoba agar kami lebih mudah
+            membantu.
+          </p>
+          <a className="help-contact-link" href={CONTACT_MAILTO}>
+            <Mail size={16} aria-hidden="true" />
+            {SITE_INFO.contactEmail}
+          </a>
+          <p className="help-contact-warning">
+            Jangan pernah mengirim kata sandi atau tautan reset kata sandi
+            melalui email.
+          </p>
+        </div>
+      </section>
+
+      <nav className="info-toc" aria-label="Topik bantuan">
+        {TOPICS.map((topic) => (
+          <a key={topic.href} href={topic.href}>
+            {topic.label}
+          </a>
+        ))}
+      </nav>
+
+      <div className="help-sections">
+        <section
+          className="help-section"
+          id="akun"
+          aria-labelledby="help-akun-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <UserRound size={18} />
+            </span>
+            <h2 id="help-akun-title">Akun dan login</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara membuat akun?">
+            <p>
+              Buka halaman utama, pilih <strong>Daftar</strong>, lalu isi email
+              dan kata sandi minimal 6 karakter. Setelah menekan{" "}
+              <strong>Buat akun</strong>, cek inbox atau folder spam untuk email
+              konfirmasi dan ikuti tautannya. Jika konfirmasi email tidak
+              diaktifkan di server, Anda akan langsung masuk setelah mendaftar.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Email konfirmasi belum saya terima. Apa yang harus dilakukan?">
+            <p>
+              Pastikan alamat email yang dimasukkan sudah benar, lalu periksa
+              folder spam, junk, atau promotions. Tunggu beberapa saat karena
+              pengiriman email dapat tertunda. Jika email tetap tidak muncul,
+              hubungi kontak resmi dengan menyertakan alamat email akun Anda.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara mengatur ulang kata sandi?">
+            <p>
+              Di halaman masuk, pilih <strong>Lupa password?</strong>, masukkan
+              email, lalu pilih <strong>Kirim tautan reset</strong>. Buka tautan
+              dari email tersebut, masukkan kata sandi baru minimal 6 karakter,
+              lalu simpan. Setelah itu, masuk kembali menggunakan kata sandi
+              baru.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara keluar dari akun?">
+            <p>
+              Tekan tombol ikon keluar di pojok kanan atas aplikasi. Data Anda
+              tetap tersimpan dan dapat dibuka kembali setelah masuk dengan
+              akun yang sama.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="transaksi"
+          aria-labelledby="help-transaksi-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <ReceiptText size={18} />
+            </span>
+            <h2 id="help-transaksi-title">Transaksi</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara menambah transaksi?">
+            <p>
+              Pada panel <strong>Tambah transaksi</strong>, pilih{" "}
+              <strong>Pemasukan</strong> atau <strong>Pengeluaran</strong>, lalu
+              isi tanggal, jumlah, deskripsi, dan kategori. Tekan{" "}
+              <strong>Simpan transaksi</strong>. Transaksi akan tampil di
+              riwayat sesuai bulan pada tanggal transaksi.
+            </p>
+            <p>
+              Kategori yang tersedia: Makanan, Transport, Belanja, Tagihan,
+              Gaji, dan Lainnya.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bisakah saya mengedit transaksi?">
+            <p>
+              Bisa. Pada <strong>Riwayat transaksi</strong>, tekan ikon pensil
+              di transaksi yang ingin diubah. Anda dapat mengubah tanggal,
+              jumlah, deskripsi, dan kategori, lalu pilih{" "}
+              <strong>Simpan perubahan</strong>.
+            </p>
+            <p>
+              Tipe pemasukan atau pengeluaran tidak dapat diubah melalui
+              formulir edit. Jika tipe salah, hapus transaksi tersebut lalu
+              buat transaksi baru.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara menghapus transaksi?">
+            <p>
+              Tekan ikon tempat sampah pada transaksi di riwayat, lalu setujui
+              dialog konfirmasi. Transaksi yang dihapus tidak dapat
+              dikembalikan, dan ringkasan bulanan akan dihitung ulang.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Mengapa transaksi baru tidak muncul di riwayat?">
+            <p>
+              Periksa bulan yang dipilih di bagian atas dashboard. Transaksi
+              hanya ditampilkan pada bulan sesuai tanggalnya. Periksa juga
+              filter tipe transaksi, halaman riwayat, lalu tekan tombol muat
+              ulang di panel riwayat.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apakah aplikasi terhubung ke rekening bank atau dompet digital?">
+            <p>
+              Tidak. Semua transaksi berasal dari data yang Anda masukkan
+              secara manual atau melalui integrasi Telegram. Aplikasi tidak
+              terhubung langsung ke rekening bank atau dompet digital.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="saldo"
+          aria-labelledby="help-saldo-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <Wallet size={18} />
+            </span>
+            <h2 id="help-saldo-title">Saldo bulanan</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara mengisi saldo awal?">
+            <p>
+              Ketik nominal pada kolom <strong>Saldo awal</strong> di kartu
+              ringkasan, lalu pilih <strong>Simpan saldo awal</strong>. Saldo
+              awal disimpan secara terpisah untuk setiap pengguna dan setiap
+              bulan.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apa fungsi tombol Ambil saldo bulan lalu?">
+            <p>
+              Tombol <strong>Ambil saldo bulan lalu</strong> menghitung saldo
+              akhir bulan sebelumnya, yaitu saldo awal ditambah pemasukan
+              dikurangi pengeluaran bulan tersebut. Nilainya kemudian disimpan
+              sebagai saldo awal bulan yang sedang dipilih.
+            </p>
+            <p>
+              Periksa kembali data bulan sebelumnya sebelum menggunakan tombol
+              ini karena nilainya akan menggantikan saldo awal bulan berjalan.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana saldo akhir dihitung?">
+            <p>
+              Saldo akhir bulan yang dipilih dihitung dengan rumus{" "}
+              <strong>
+                saldo awal + total pemasukan - total pengeluaran
+              </strong>
+              . Ringkasan diperbarui dari transaksi yang tersimpan pada bulan
+              tersebut.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="laporan"
+          aria-labelledby="help-laporan-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <BarChart3 size={18} />
+            </span>
+            <h2 id="help-laporan-title">Laporan dan Dashboard Analitik</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara mengunduh laporan Excel?">
+            <p>
+              Pilih bulan di bagian atas dashboard, lalu tekan{" "}
+              <strong>Laporan Bulanan</strong>. Aplikasi mengunduh berkas{" "}
+              <code>laporan-keuangan-YYYY-MM.xlsx</code> yang berisi saldo awal,
+              total pemasukan, total pengeluaran, saldo akhir, dan daftar
+              transaksi bulan tersebut.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apa isi Dashboard Analitik?">
+            <p>
+              Dashboard Analitik membuat halaman HTML mandiri untuk bulan yang
+              dipilih dengan tema yang sedang aktif. Isinya antara lain grafik
+              arus kas harian, komposisi kategori, arus kas mingguan, distribusi
+              ukuran transaksi, 10 pengeluaran terbesar, serta tabel transaksi
+              dan ringkasan harian. Di halaman tersebut tersedia tombol untuk
+              mencetak atau menyimpan sebagai PDF.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Dashboard Analitik tidak terbuka di tab baru. Apa yang harus dilakukan?">
+            <p>
+              Biasanya browser memblokir pop-up. Izinkan pop-up untuk situs ini
+              lalu coba lagi. Jika tab baru tetap tidak dapat dibuka, aplikasi
+              akan mengunduh berkas{" "}
+              <code>dashboard-analitik-YYYY-MM.html</code> yang dapat Anda buka
+              langsung di browser.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apakah berkas laporan disimpan di server aplikasi?">
+            <p>
+              Tidak. Laporan Excel dan Dashboard Analitik dibuat di browser
+              Anda, lalu diunduh atau dibuka sebagai berkas di perangkat Anda.
+              Simpan dan lindungi berkas tersebut karena berisi data keuangan
+              pribadi.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="telegram"
+          aria-labelledby="help-telegram-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <Send size={18} />
+            </span>
+            <h2 id="help-telegram-title">Integrasi Telegram</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara menghubungkan Telegram?">
+            <p>
+              Masuk ke aplikasi, temukan panel <strong>Telegram</strong> di
+              bawah formulir tambah transaksi, lalu tekan{" "}
+              <strong>Hubungkan Telegram</strong>. Buka tautan yang muncul dan
+              tekan <strong>Start</strong> di Telegram. Kembali ke aplikasi dan
+              status akan berubah menjadi <strong>Terhubung</strong>.
+            </p>
+            <p>
+              Tautan hanya berlaku 10 menit, sekali pakai, dan terikat pada
+              akun yang sedang masuk. Jika akun Telegram sudah terhubung ke akun
+              aplikasi lain, putuskan koneksi dari akun tersebut terlebih
+              dahulu.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara mencatat transaksi lewat Telegram?">
+            <p>
+              Setelah terhubung, kirim pesan seperti{" "}
+              <code>belanja di alfamart 30rb</code> atau{" "}
+              <code>gaji masuk 5jt</code>. Bot akan menentukan tipe dan kategori
+              lalu menampilkan draf transaksi. Tekan <strong>Simpan</strong>{" "}
+              untuk mencatat atau <strong>Batal</strong> untuk membatalkan.
+            </p>
+            <p>
+              Draf yang belum dikonfirmasi kedaluwarsa setelah 15 menit. Anda
+              dapat mengirim perintah <code>/bantuan</code> untuk melihat
+              petunjuk atau <code>/batal</code> untuk membatalkan draf.
+              Transaksi yang sudah tersimpan dapat diedit atau dihapus melalui
+              riwayat di aplikasi.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Tautan Telegram tidak valid atau sudah kedaluwarsa. Apa yang harus dilakukan?">
+            <p>
+              Kembali ke panel Telegram di aplikasi, lalu buat tautan baru
+              dengan menekan <strong>Buat tautan baru</strong> atau{" "}
+              <strong>Hubungkan Telegram</strong>. Selesaikan proses dengan
+              menekan <strong>Start</strong> sebelum tautan kedaluwarsa.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara memutuskan koneksi Telegram?">
+            <p>
+              Di panel Telegram, tekan <strong>Putuskan koneksi</strong>. Bot
+              tidak lagi mencatat transaksi dari chat tersebut, dan draf yang
+              belum disimpan tidak dapat lagi diproses. Transaksi yang sudah
+              tersimpan tetap ada di aplikasi.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="privasi"
+          aria-labelledby="help-privasi-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <ShieldCheck size={18} />
+            </span>
+            <h2 id="help-privasi-title">Privasi dan keamanan</h2>
+          </div>
+
+          <FaqItem question="Siapa yang dapat melihat data keuangan saya?">
+            <p>
+              Data transaksi Anda dibatasi per akun menggunakan autentikasi dan
+              Row Level Security di Supabase. Jangan bagikan kata sandi atau
+              tautan reset kepada siapa pun. Pengelola hanya mengakses data
+              sebatas yang diperlukan untuk operasi, dukungan, dan keamanan
+              layanan.
+            </p>
+            <p>
+              Baca{" "}
+              <Link href="/kebijakan-privasi">Kebijakan Privasi</Link> untuk
+              penjelasan lengkap tentang data yang diproses.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara menghapus akun dan data saya?">
+            <p>
+              Untuk sementara, penghapusan akun dilakukan melalui permintaan ke{" "}
+              <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Kami dapat
+              meminta verifikasi kepemilikan akun sebelum memprosesnya. Setelah
+              terverifikasi, akun beserta data terkait seperti transaksi, saldo
+              bulanan, dan integrasi Telegram akan dihapus.
+            </p>
+            <p>
+              Penghapusan bersifat permanen. Unduh laporan yang Anda perlukan
+              terlebih dahulu. Untuk menghapus satu transaksi saja, gunakan
+              ikon tempat sampah pada riwayat transaksi.
+            </p>
+          </FaqItem>
+        </section>
+      </div>
+    </article>
+  );
+}
