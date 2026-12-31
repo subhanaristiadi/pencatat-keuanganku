@@ -8,6 +8,7 @@ import {
   BarChart3,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
@@ -59,6 +60,7 @@ import {
   formatConditionPercent,
 } from "@/lib/financial-condition";
 import { formatRupiah } from "@/lib/currency";
+import { buildMonthOptions } from "@/lib/month-options";
 import AnalyticsDashboardExport from "./analytics-dashboard-export";
 import MonthlySummaryExport from "./monthly-summary-export";
 import TelegramSettings from "./telegram-settings";
@@ -231,6 +233,10 @@ export default function Home() {
   const [pendingEmailConfirmation, setPendingEmailConfirmation] = useState(false);
   const [emailConfirmedPopup, setEmailConfirmedPopup] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
+  const monthOptions = useMemo(
+    () => buildMonthOptions(month, today().slice(0, 7)),
+    [month]
+  );
   const [typeFilter, setTypeFilter] = useState<"semua" | TransactionType>("semua");
   const [page, setPage] = useState(1);
 
@@ -1265,15 +1271,25 @@ export default function Home() {
             </div>
 
             <label className="month-picker">
-              <CalendarDays size={17} />
-              <input
-                type="month"
+              <CalendarDays size={17} aria-hidden="true" />
+              <select
                 value={month}
                 onChange={(e) => {
                   setMonth(e.target.value);
                   setPage(1);
                 }}
                 aria-label="Pilih bulan"
+              >
+                {monthOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="month-picker-chevron"
+                size={15}
+                aria-hidden="true"
               />
             </label>
             <div className="page-heading-actions">
