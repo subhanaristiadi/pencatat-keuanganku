@@ -4,9 +4,10 @@
 
 1. Buat project Supabase.
 2. Jalankan seluruh SQL pada `supabase/schema.sql` di SQL Editor.
-3. Pastikan tabel `public.transactions` muncul di Table Editor dan RLS aktif.
+3. Pastikan tabel `public.transactions`, `public.monthly_balances`, dan `public.profiles` muncul di Table Editor dan RLS aktif.
 4. Ambil Project URL dan publishable key dari pengaturan API project. Untuk project lama, anon key dapat digunakan.
-5. Jangan pernah menggunakan `service_role` key pada aplikasi browser.
+5. Jangan pernah menggunakan `service_role` key pada aplikasi browser. Key ini hanya boleh dipakai di server (login username dan fitur Telegram).
+6. Pada project yang sudah berjalan, jalankan ulang seluruh `supabase/schema.sql`. Skrip bersifat idempoten dan akan membuat `public.profiles`, mengisi profil kosong untuk pengguna lama, memasang trigger dan RPC baru, serta memberi role `service_role` hak `SELECT` pada `public.profiles` untuk login username.
 
 ### Authentication
 
@@ -31,6 +32,31 @@ Fitur **Lupa password** mengirim email reset melalui Supabase dan mengarahkan pe
 
 Pastikan provider Email aktif. Email memakai template **Reset Password** bawaan Supabase atau template kustom yang tetap menyertakan tautan konfirmasi/reset. Permintaan reset tidak memberi tahu pengguna apakah alamat email terdaftar, untuk mencegah enumerasi akun.
 
+### Login dengan username atau email
+
+Supabase Auth hanya menerima email saat login. Aplikasi menangani dua bentuk input:
+
+- **Email**: dikirim langsung dari browser ke `supabase.auth.signInWithPassword`.
+- **Username** (boleh diawali `@`, tidak membedakan huruf besar/kecil): dikirim ke route server `POST /api/auth/login` bersama kata sandi. Route mencari `user_id` di `public.profiles` dengan service role, mengambil email lewat Admin API, lalu memverifikasi kata sandi di server. Respons hanya berisi `access_token` dan `refresh_token`; email tidak dikirim balik ke browser. Setelah itu browser memanggil `supabase.auth.setSession`.
+
+Pesan kredensial salah dibuat generik agar tidak membedakan username terdaftar dan tidak terdaftar. Jika `SUPABASE_SERVICE_ROLE_KEY` belum diatur, route mengembalikan status 503 dan login email tetap berjalan. Reset kata sandi tetap memakai email.
+
+### Profil, username, dan limit bulanan
+
+`supabase/schema.sql` menambahkan:
+
+- Tabel `public.profiles` dengan RLS select/update untuk pemilik profil. Role `authenticated` hanya diberi hak `UPDATE` pada kolom `username` dan `monthly_limit`; `username_changed_at` diisi trigger.
+- Trigger `on_auth_user_created_profile` pada `auth.users` yang membaca `raw_user_meta_data ->> 'username'`, menolak pendaftaran tanpa username (`username_required`), dan membuat baris profil.
+- Trigger `profiles_before_update` yang menormalkan username, menegakkan aturan format/nama cadangan lewat check constraint, serta menolak perubahan username bila perubahan terakhir belum lewat 7 hari (`username_cooldown`).
+- RPC `is_username_available(p_username text)` yang dapat dipanggil `anon` dan `authenticated` untuk cek ketersediaan username tanpa membuka isi tabel profil.
+- Backfill profil untuk pengguna lama dengan `username = NULL`. Pengguna tersebut dapat mengatur username dari halaman `/profil`.
+
+Catatan operasional:
+
+- Aplikasi mengirim username saat mendaftar melalui `supabase.auth.signUp({ options: { data: { username } } })`. Akun yang dibuat langsung dari Supabase Dashboard tanpa metadata `username` akan ditolak oleh trigger. Buat akun lewat halaman **Daftar**, atau isi `raw_user_meta_data.username` bila memang perlu membuat lewat Dashboard.
+- Verifikasi kata sandi saat ganti username dilakukan di UI (`signInWithPassword`). Database menegakkan format, keunikan, dan jeda 7 hari, tetapi tidak memeriksa ulang kata sandi pada `UPDATE public.profiles`. Pemilik sesi valid secara teknis masih dapat memanggil API Supabase langsung tanpa kata sandi. Untuk penegakan di server, diperlukan Edge Function.
+- Permintaan hapus akun dari `/profil` hanya membuka draft email ke `SITE_INFO.contactEmail` dengan subjek `Permintaan Hapus Akun: username` (fallback email). Akun tidak terhapus otomatis; verifikasi lalu hapus pengguna di Supabase Auth. Data profil, transaksi, saldo, dan Telegram akan ikut terhapus karena referensi `on delete cascade`.
+
 ## 2. Environment lokal
 
 Buat file `.env.local` berdasarkan `.env.example`:
@@ -38,7 +64,10 @@ Buat file `.env.local` berdasarkan `.env.example`:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
 ```
+
+`SUPABASE_SERVICE_ROLE_KEY` hanya untuk server (login username dan Telegram). Jangan memberi awalan `NEXT_PUBLIC_`.
 
 Kemudian:
 
@@ -54,8 +83,30 @@ Buka `http://localhost:3000`. Jika variabel environment diubah ketika server ber
 Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sensitif untuk pengujian awal.
 
 - [ ] Halaman menampilkan panduan setup jika environment Supabase belum diisi.
-- [ ] Pengguna dapat mendaftar dan masuk.
+- [ ] Pengguna dapat mendaftar dengan username dan masuk menggunakan email.
+- [ ] Login menggunakan username berhasil (baik persis maupun beda huruf besar/kecil, dan dengan awalan `@`).
+- [ ] Login menggunakan email tetap berhasil.
+- [ ] Login dengan username tidak dikenal atau kata sandi salah menampilkan pesan generik dan tidak membocorkan email akun.
+- [ ] Login username dengan akun yang emailnya belum dikonfirmasi menampilkan pesan konfirmasi email.
+- [ ] Jika `SUPABASE_SERVICE_ROLE_KEY` belum tersedia, login username menampilkan pesan belum dikonfigurasi dan login email tetap berhasil.
+- [ ] Respons `POST /api/auth/login` tidak memuat alamat email.
+- [ ] Pendaftaran menolak username kosong, kurang dari 4 atau lebih dari 20 karakter, karakter selain huruf/angka/`_`, awalan bukan huruf, akhiran `_`, `__`, dan nama cadangan seperti `admin`.
+- [ ] Username yang sudah dipakai (termasuk beda huruf besar/kecil) ditolak dengan pesan yang jelas, baik saat mendaftar maupun saat cek lewat RPC.
+- [ ] Pendaftaran lewat API tanpa metadata `username` ditolak trigger database.
+- [ ] Setelah mendaftar, baris `public.profiles` otomatis dibuat dan header menampilkan `@username`.
 - [ ] Pesan konfirmasi email ditampilkan jika Supabase belum langsung membuat sesi.
+- [ ] Pengguna lama tanpa username melihat status "Belum diatur" di `/profil` dan dapat mengatur username dengan memasukkan kata sandi saat ini (tanpa terkena jeda 7 hari).
+- [ ] Membuka `/profil` tanpa sesi login diarahkan kembali ke halaman utama.
+- [ ] Ganti username dengan kata sandi benar berhasil; kata sandi salah menampilkan "Kata sandi salah." dan username tidak berubah.
+- [ ] Setelah username berhasil diubah, formulir terkunci dan menampilkan tanggal kapan username dapat diubah lagi (7 hari).
+- [ ] Percobaan `UPDATE` username langsung ke Supabase dalam masa 7 hari ditolak trigger (`username_cooldown`).
+- [ ] Percobaan mengubah `username_changed_at` atau `user_id` langsung dari browser ditolak hak akses database.
+- [ ] Pengguna tidak dapat membaca atau mengubah profil pengguna lain melalui API Supabase.
+- [ ] Limit pengeluaran bulanan dapat disimpan, diubah, dan dihapus; nilai tersimpan setelah refresh/login ulang.
+- [ ] Dashboard menampilkan kartu **Kondisi Keuangan** dengan status yang benar: Belum diatur (limit kosong), Belum berjalan (bulan depan), Aman (di bawah 80%), Waspada (80%–100%, termasuk tepat 80% dan 100%), Tidak aman (di atas 100%).
+- [ ] Mengubah bulan di dashboard memperbarui Kondisi Keuangan sesuai pengeluaran bulan tersebut.
+- [ ] Tombol **Request hapus akun** membuka draft email ke `subhanaris.rachman@gmail.com` dengan subjek `Permintaan Hapus Akun: username` (atau email bila username belum diatur), dan UI menyatakan akun tidak terhapus otomatis.
+- [ ] Tautan **Buka di Gmail**, tombol **Salin alamat email**, dan petunjuk pengiriman manual berfungsi.
 - [ ] Header menampilkan logo Tunas Koin dan wordmark "Pencatat Keuanganku" di desktop dan ponsel.
 - [ ] Tab browser menampilkan favicon Tunas Koin dari `/icon.svg`.
 - [ ] Ketika kredensial login salah, pesan menyarankan pengguna memilih tombol **Lupa password?**.
@@ -98,7 +149,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 ## 4. Deployment Vercel
 
 1. Import repository GitHub ke Vercel.
-2. Tambahkan environment variables yang sama pada project Vercel.
+2. Tambahkan environment variables yang sama pada project Vercel, termasuk `SUPABASE_SERVICE_ROLE_KEY` untuk Preview dan Production (hanya server, tanpa awalan `NEXT_PUBLIC_`).
 3. Deploy dan periksa build log.
 4. Atur **Site URL** dan **Redirect URLs** di Supabase untuk domain Vercel yang digunakan, termasuk URL yang dipakai oleh fitur reset kata sandi.
 5. Jalankan checklist pengujian pada domain deployment, bukan hanya di localhost.
@@ -111,7 +162,12 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Dashboard analitik dibuat sepenuhnya di browser: transaksi bulan aktif diambil dengan query berpaginasi yang sama seperti ekspor Excel (tetap terikat RLS), lalu dihitung oleh `lib/analytics-dashboard.ts` dan disuntikkan ke `public/analytics-dashboard-template.html`. Tidak ada route API, perubahan skema, atau layanan tambahan. Template publik tidak menyimpan data nyata; data hanya ada di salinan HTML yang dibuka di tab baru.
 - Tanggal ditampilkan menggunakan tanggal kalender dari database; aplikasi belum memiliki dukungan multi-currency.
 - Input jumlah saat ini berupa bilangan bulat rupiah di UI, walaupun kolom database mendukung dua angka desimal.
-- Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran.
+- Login username memakai `app/api/auth/login/route.ts` dengan `getSupabaseAdmin()` (`lib/supabase-admin.ts`). `lib/login-identifier.ts` menentukan input sebagai email atau username. Route memerlukan `SUPABASE_SERVICE_ROLE_KEY` dan hak `SELECT` role `service_role` pada `public.profiles`. Email tidak pernah dikembalikan ke browser; hanya token sesi. Rate limit mengikuti Supabase Auth.
+- **Kondisi Keuangan** dihitung di `lib/financial-condition.ts` dari total pengeluaran bulan yang dipilih (RPC `get_monthly_transaction_summary`) dan `profiles.monthly_limit`. Ambang memakai perbandingan integer sen: Aman bila `pengeluaran × 5 < limit × 4` (di bawah 80%), Waspada bila `80% ≤ pengeluaran ≤ 100%`, Tidak aman bila di atas 100%. Limit hanya satu nilai aktif, sehingga melihat bulan lama membandingkan pengeluaran bulan itu dengan limit saat ini.
+- Username disimpan huruf kecil di `profiles.username` dengan indeks unik parsial; aturan validasi ada di `lib/profile.ts` dan dicerminkan di fungsi SQL `public.is_valid_username(text)`. Jangan mengubah salah satunya tanpa menyelaraskan yang lain.
+- Jeda ganti username 7 hari dihitung di trigger database (`USERNAME_CHANGE_COOLDOWN_DAYS` di UI). UI memakai `profiles.username_changed_at` untuk menampilkan sisa masa tunggu.
+- Permintaan hapus akun tidak memiliki route API; `lib/account-deletion.ts` menyusun tautan `mailto:` dan Gmail compose. Penghapusan akun tetap manual oleh pengelola.
+- Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran per kategori/riwayat limit per bulan.
 - Fitur edit transaksi hanya mengubah `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `tipe`, `id`, `user_id`, dan `created_at` tidak diubah melalui form edit.
 - Update transaksi dilakukan dari browser menggunakan Supabase client yang memakai sesi pengguna. Keberhasilan update bergantung pada autentikasi, privilege tabel, dan RLS `UPDATE` yang benar pada project Supabase aktif.
 - Verifikasi pengguna bahwa sinkronisasi hasil edit sudah berjalan baik di Supabase; checklist tetap perlu dijalankan kembali setelah perubahan kode atau konfigurasi.

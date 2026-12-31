@@ -80,6 +80,14 @@ export default function PrivacyPolicyPage() {
               menyimpan kata sandi Anda dalam bentuk teks biasa.
             </li>
             <li>
+              <strong>Data profil.</strong> Username, limit pengeluaran bulanan
+              bila Anda mengaturnya, serta waktu terakhir username diubah.
+              Username wajib diisi saat mendaftar; akun lama dapat mengaturnya
+              melalui halaman Profil. Username dapat dipakai untuk masuk ke
+              aplikasi; alamat email akun tidak dikirim ke browser saat login
+              dengan username.
+            </li>
+            <li>
               <strong>Data transaksi.</strong> Tanggal, tipe pemasukan atau
               pengeluaran, jumlah, deskripsi, kategori, dan waktu transaksi
               dibuat.
@@ -127,6 +135,13 @@ export default function PrivacyPolicyPage() {
               <strong>Menghitung ringkasan dan laporan.</strong> Menyusun
               ringkasan bulanan, laporan Excel, dan Dashboard Analitik
               berdasarkan data yang Anda masukkan.
+            </li>
+            <li>
+              <strong>Profil dan Kondisi Keuangan.</strong> Menampilkan identitas
+              username di aplikasi serta menghitung status Kondisi Keuangan dari
+              total pengeluaran bulan terpilih terhadap limit pengeluaran
+              bulanan yang Anda atur. Status ini bersifat informatif dan bukan
+              nasihat keuangan.
             </li>
             <li>
               <strong>Integrasi Telegram (opsional).</strong> Mencatat transaksi
@@ -190,16 +205,21 @@ export default function PrivacyPolicyPage() {
         <section className="legal-section" id="penyimpanan">
           <h2>5. Penyimpanan dan penghapusan</h2>
           <p>
-            Data akun, transaksi, dan saldo bulanan disimpan selama akun Anda
-            aktif. Anda dapat menghapus transaksi sendiri kapan saja melalui
-            riwayat transaksi di aplikasi.
+            Data akun, profil, transaksi, dan saldo bulanan disimpan selama akun
+            Anda aktif. Anda dapat menghapus transaksi sendiri kapan saja
+            melalui riwayat transaksi di aplikasi, serta mengubah username dan
+            limit pengeluaran bulanan melalui halaman Profil.
           </p>
           <p>
-            Untuk menghapus akun beserta data terkait, kirim permintaan ke{" "}
-            <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Kami dapat
-            meminta verifikasi kepemilikan akun sebelum memproses permintaan.
-            Setelah terverifikasi, akun dan data terkait akan dihapus dari
-            database aplikasi.
+            Anda dapat memulai permintaan penghapusan akun melalui halaman
+            Profil di aplikasi. Tombol <strong>Request hapus akun</strong>{" "}
+            membuka aplikasi email Anda dengan draft ke alamat kontak resmi,{" "}
+            <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Permintaan
+            melalui tombol tersebut tidak langsung menghapus akun. Kami dapat
+            meminta verifikasi kepemilikan akun sebelum memprosesnya. Setelah
+            terverifikasi, akun dan data terkait seperti profil, transaksi,
+            saldo bulanan, dan integrasi Telegram akan dihapus dari database
+            aplikasi.
           </p>
           <p>
             Penghapusan dapat memerlukan waktu untuk diproses. Sisa salinan
@@ -239,8 +259,9 @@ export default function PrivacyPolicyPage() {
             </li>
           </ul>
           <p>
-            Anda dapat mengubah data transaksi dan saldo awal secara langsung
-            di aplikasi. Untuk permintaan lain, hubungi{" "}
+            Anda dapat mengubah data transaksi, saldo awal, username, dan limit
+            pengeluaran bulanan secara langsung di aplikasi. Untuk permintaan
+            lain, hubungi{" "}
             <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Kami dapat
             memverifikasi identitas sebelum menindaklanjuti permintaan. Hak Anda
             dapat dibatasi oleh ketentuan hukum yang berlaku.

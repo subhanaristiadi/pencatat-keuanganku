@@ -29,3 +29,10 @@ export type TransactionDraft = {
   deskripsi: string;
   kategori: TransactionCategory;
 };
+
+export type Profile = {
+  userId: string;
+  username: string | null;
+  monthlyLimit: number | null;
+  usernameChangedAt: string | null;
+};

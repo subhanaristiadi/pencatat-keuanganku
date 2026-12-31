@@ -108,11 +108,44 @@ export default function HelpCenterPage() {
 
           <FaqItem question="Bagaimana cara membuat akun?">
             <p>
-              Buka halaman utama, pilih <strong>Daftar</strong>, lalu isi email
-              dan kata sandi minimal 6 karakter. Setelah menekan{" "}
+              Buka halaman utama, pilih <strong>Daftar</strong>, lalu isi
+              username, email, dan kata sandi minimal 6 karakter. Username harus
+              4–20 karakter, diawali huruf, hanya berisi huruf, angka, dan garis
+              bawah (_), diakhiri huruf atau angka, tidak memuat dua garis bawah
+              berturut-turut, serta bukan nama cadangan. Setelah menekan{" "}
               <strong>Buat akun</strong>, cek inbox atau folder spam untuk email
               konfirmasi dan ikuti tautannya. Jika konfirmasi email tidak
               diaktifkan di server, Anda akan langsung masuk setelah mendaftar.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara masuk ke aplikasi?">
+            <p>
+              Di halaman masuk, isi kolom <strong>Email atau username</strong>{" "}
+              dengan alamat email terdaftar atau username Anda (boleh diawali
+              tanda @), lalu masukkan kata sandi dan pilih{" "}
+              <strong>Masuk</strong>. Login dengan username tidak membedakan
+              huruf besar dan kecil.
+            </p>
+            <p>
+              Jika lupa kata sandi, gunakan tombol{" "}
+              <strong>Lupa password?</strong>. Tautan reset dikirim ke email
+              yang terdaftar, bukan ke username.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara mengubah username?">
+            <p>
+              Buka halaman <strong>Profil</strong> melalui tautan username di
+              pojok kanan atas aplikasi. Masukkan username baru dan kata sandi
+              saat ini, lalu tekan <strong>Simpan username</strong>. Perubahan
+              username tidak memerlukan konfirmasi email.
+            </p>
+            <p>
+              Username dapat diubah paling banyak satu kali setiap 7 hari. Jika
+              baru diubah, formulir menampilkan tanggal kapan username dapat
+              diubah lagi. Akun yang dibuat sebelum fitur username tersedia
+              dapat mengatur username pertamanya melalui halaman yang sama.
             </p>
           </FaqItem>
 
@@ -307,6 +340,33 @@ export default function HelpCenterPage() {
               pribadi.
             </p>
           </FaqItem>
+
+          <FaqItem question="Apa arti Kondisi Keuangan di dashboard?">
+            <p>
+              Kartu <strong>Kondisi Keuangan</strong> membandingkan total
+              pengeluaran bulan yang dipilih dengan limit pengeluaran bulanan
+              Anda: <strong>Aman</strong> jika pengeluaran di bawah 80% limit,{" "}
+              <strong>Waspada</strong> jika sudah mencapai 80% sampai dengan
+              100% limit, dan <strong>Tidak aman</strong> jika melebihi limit.
+            </p>
+            <p>
+              Jika limit belum diatur, statusnya{" "}
+              <strong>Belum diatur</strong>. Untuk bulan yang belum berjalan,
+              statusnya <strong>Belum berjalan</strong>. Kondisi ini hanya acuan
+              informatif, bukan nasihat keuangan.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Bagaimana cara mengatur limit pengeluaran bulanan?">
+            <p>
+              Buka halaman <strong>Profil</strong>, isi{" "}
+              <strong>Limit bulanan (Rp)</strong> dengan bilangan bulat lebih
+              dari 0, lalu tekan <strong>Simpan limit</strong>. Limit berlaku
+              untuk semua kategori pengeluaran dan dapat diubah atau dihapus
+              kapan saja. Setelah dihapus, Kondisi Keuangan kembali berstatus{" "}
+              <strong>Belum diatur</strong>.
+            </p>
+          </FaqItem>
         </section>
 
         <section
@@ -402,16 +462,21 @@ export default function HelpCenterPage() {
 
           <FaqItem question="Bagaimana cara menghapus akun dan data saya?">
             <p>
-              Untuk sementara, penghapusan akun dilakukan melalui permintaan ke{" "}
-              <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Kami dapat
-              meminta verifikasi kepemilikan akun sebelum memprosesnya. Setelah
-              terverifikasi, akun beserta data terkait seperti transaksi, saldo
-              bulanan, dan integrasi Telegram akan dihapus.
+              Buka halaman <strong>Profil</strong>, lalu tekan{" "}
+              <strong>Request hapus akun</strong>. Aplikasi akan membuka draft
+              email ke{" "}
+              <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a> dengan subjek{" "}
+              <code>Permintaan Hapus Akun: username</code> (atau email terdaftar
+              bila username belum diatur). Anda juga dapat menyalin alamat email
+              atau membukanya di Gmail. Tombol ini tidak menghapus akun secara
+              otomatis; permintaan diproses setelah verifikasi kepemilikan akun.
             </p>
             <p>
+              Setelah terverifikasi, akun beserta data terkait seperti profil,
+              transaksi, saldo bulanan, dan integrasi Telegram akan dihapus.
               Penghapusan bersifat permanen. Unduh laporan yang Anda perlukan
-              terlebih dahulu. Untuk menghapus satu transaksi saja, gunakan
-              ikon tempat sampah pada riwayat transaksi.
+              terlebih dahulu. Untuk menghapus satu transaksi saja, gunakan ikon
+              tempat sampah pada riwayat transaksi.
             </p>
           </FaqItem>
         </section>

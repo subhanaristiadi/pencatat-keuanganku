@@ -4,7 +4,10 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 
 ## Fitur aplikasi
 
-- Daftar akun dan login dengan email/password melalui Supabase Auth.
+- Daftar akun dan login dengan email atau username. Login email diproses langsung oleh Supabase Auth; login username melalui route server `/api/auth/login` sehingga email akun tidak pernah dikirim ke browser. Kata sandi tetap diverifikasi oleh Supabase Auth.
+- **Username wajib** saat mendaftar: 4–20 karakter, huruf kecil/angka/garis bawah (`_`), diawali huruf, diakhiri huruf/angka, tanpa `__`, unik tanpa membedakan huruf besar/kecil, dan menolak nama cadangan.
+- Halaman **Profil** (`/profil`) untuk mengubah username (dengan verifikasi kata sandi saat ini dan jeda 7 hari), mengatur atau menghapus limit pengeluaran bulanan, serta meminta penghapusan akun melalui email.
+- **Kondisi Keuangan** di dashboard: membandingkan total pengeluaran bulan terpilih dengan limit bulanan — **Aman** (<80%), **Waspada** (80%–100%), **Tidak aman** (>100%), **Belum diatur** (limit kosong), atau **Belum berjalan** (bulan di masa depan).
 - Reset kata sandi melalui tautan aman yang dikirim ke email pengguna.
 - Tambah transaksi pemasukan atau pengeluaran.
 - Kategori tertutup: `Makanan`, `Transport`, `Belanja`, `Tagihan`, `Gaji`, `Lainnya`.
@@ -54,7 +57,10 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
    ```
+
+   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk login username dan fitur Telegram. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan membagikan nilainya.
 
 6. Jalankan aplikasi:
 
@@ -67,10 +73,10 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 ## Deploy ke Vercel
 
 1. Import repository ini ke Vercel.
-2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada Environment Variables Vercel untuk environment yang digunakan.
+2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` pada Environment Variables Vercel untuk environment yang digunakan (Preview dan Production). `SUPABASE_SERVICE_ROLE_KEY` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`.
 3. Deploy. Setelah perubahan environment variables, lakukan redeploy.
 4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
-5. Uji daftar akun, login, **Lupa password**, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), serta akses dari perangkat/browser lain.
+5. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), serta akses dari perangkat/browser lain.
 
 ## Reset kata sandi
 
@@ -105,24 +111,42 @@ Database menerapkan constraint untuk tipe, kategori, jumlah, dan deskripsi. RLS 
 
 Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Saldo akhir tidak disimpan terpisah; nilainya dihitung sebagai saldo awal + total pemasukan - total pengeluaran. Kedua tabel menggunakan Row Level Security.
 
+Tabel `public.profiles` menyimpan data profil per pengguna:
+
+| Kolom | Tipe | Aturan |
+|---|---|---|
+| `user_id` | UUID | Primary key; referensi ke `auth.users` dengan cascade delete |
+| `username` | TEXT | Unik (indeks unik), huruf kecil, 4–20 karakter, tidak boleh nama cadangan; `NULL` hanya untuk akun lama sebelum fitur username |
+| `monthly_limit` | NUMERIC(14,2) | `NULL` atau lebih besar dari 0 |
+| `username_changed_at` | TIMESTAMPTZ | Diisi otomatis oleh trigger saat username berubah; dasar jeda 7 hari |
+| `created_at`, `updated_at` | TIMESTAMPTZ | Waktu pembuatan dan pembaruan |
+
+RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `UPDATE` untuk role `authenticated` dibatasi pada kolom `username` dan `monthly_limit`. Trigger `on_auth_user_created_profile` membuat profil saat pendaftaran dan menolak pendaftaran tanpa metadata `username`; trigger `profiles_before_update` menegakkan aturan username dan jeda 7 hari. RPC `is_username_available(text)` hanya mengembalikan boolean untuk cek ketersediaan username tanpa membuka data profil pengguna lain.
+
 ## Keamanan penting
 
 - **Jangan pernah** menaruh Supabase `service_role` key di `.env.local` frontend atau variabel yang diawali `NEXT_PUBLIC_`.
 - Publishable/anon key memang digunakan di browser; keamanan data bergantung pada kebijakan RLS yang benar.
 - Jangan commit file `.env.local` atau data transaksi nyata.
 - Template dashboard di `public/analytics-dashboard-template.html` hanya berisi tampilan dan logika; data bulanan diambil dari Supabase di browser setelah login lalu disuntikkan ke salinan HTML di memori, sehingga file publik tidak memuat data keuangan pengguna.
+- Verifikasi kata sandi saat ganti username dilakukan di UI dengan `signInWithPassword`. Aturan format, keunikan, dan jeda 7 hari ditegakkan di database, tetapi pemilik sesi yang valid secara teknis masih dapat memanggil API Supabase langsung tanpa memasukkan kata sandi. Untuk penegakan kata sandi di sisi server, diperlukan Edge Function.
+- Login username di `/api/auth/login` memakai `SUPABASE_SERVICE_ROLE_KEY` di server untuk mencari `user_id` dari `public.profiles`, lalu mengambil email lewat Supabase Admin API dan memverifikasi kata sandi dengan anon client di server. Respons hanya mengembalikan `access_token` dan `refresh_token` (tanpa email). Pastikan role `service_role` memiliki hak `SELECT` pada `public.profiles` (sudah disertakan di `supabase/schema.sql`). Jika key belum diatur, login email tetap berjalan dan login username mengembalikan pesan bahwa fitur belum dikonfigurasi.
+- Tombol **Request hapus akun** hanya membuka draft email ke `SITE_INFO.contactEmail`; akun tidak terhapus otomatis. Penghapusan dilakukan manual oleh pengelola setelah verifikasi.
+- Saat menjalankan ulang `supabase/schema.sql` di project yang sudah ada, trigger pendaftaran baru langsung aktif. Akun yang dibuat lewat Supabase Dashboard tanpa `raw_user_meta_data.username` akan ditolak; buat akun lewat halaman **Daftar** atau isi metadata username terlebih dahulu.
 - Untuk produksi, pertimbangkan verifikasi email dan kebijakan kata sandi yang sesuai.
 
 ## Struktur repository
 
 ```text
 app/                 UI dashboard, autentikasi, transaksi
+app/api/auth/login/  Route login username (service role di server)
+app/profil/          Halaman Profil: username, limit bulanan, permintaan hapus akun
 app/(informasi)/     Halaman Kebijakan Privasi, Syarat & Ketentuan, dan Pusat Bantuan
 app/site-footer.tsx  Footer tautan informasi di seluruh halaman aplikasi
 app/brand-mark.tsx   Mark logo Tunas Koin untuk header
 app/icon.svg         Favicon Tunas Koin
 app/apple-icon.png   App icon iOS 180x180
-lib/                 Supabase client, tipe data, generator dashboard analitik
+lib/                 Supabase client, tipe data, validasi profil, kondisi keuangan, generator dashboard analitik
 lib/site-info.ts     Kontak resmi dan konfigurasi tautan informasi
 public/analytics-dashboard-template.html  Template dashboard analitik (tanpa data nyata)
 supabase/schema.sql  Skema tabel, constraints, index, RLS
@@ -134,4 +158,4 @@ Folder `workflows/` dan dokumentasi n8n lama dipertahankan sebagai referensi pro
 
 ## Status verifikasi
 
-Kode sumber sudah ditambahkan ke repository, tetapi belum dapat dianggap production-ready sebelum dependency install/build, konfigurasi Supabase, dan uji end-to-end dilakukan pada environment yang memiliki akses ke project Supabase. Untuk database yang sudah ada, jalankan pembaruan SQL pada `supabase/schema.sql` di Supabase SQL Editor agar tabel saldo awal tersedia. Lihat [panduan setup dan testing](docs/web-app-setup.md).
+Kode sumber sudah ditambahkan ke repository, tetapi belum dapat dianggap production-ready sebelum dependency install/build, konfigurasi Supabase, dan uji end-to-end dilakukan pada environment yang memiliki akses ke project Supabase. Untuk database yang sudah ada, jalankan ulang seluruh `supabase/schema.sql` di Supabase SQL Editor agar tabel saldo awal dan `public.profiles` beserta trigger/RPC-nya tersedia. Lihat [panduan setup dan testing](docs/web-app-setup.md).

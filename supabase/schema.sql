@@ -61,6 +61,186 @@ grant select, insert, update, delete
   on table public.monthly_balances
   to authenticated;
 
+-- ============================================================================
+-- Profil pengguna: username, limit pengeluaran bulanan, cooldown username.
+-- Aturan username di sini harus selaras dengan lib/profile.ts.
+-- ============================================================================
+
+create or replace function public.is_valid_username(p_username text)
+returns boolean
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select
+    p_username is not null
+    and p_username = lower(p_username)
+    and char_length(p_username) between 4 and 20
+    and p_username ~ '^[a-z][a-z0-9_]{2,18}[a-z0-9]$'
+    and position('__' in p_username) = 0
+    and p_username <> all (array[
+      'admin', 'administrator', 'support', 'help', 'bantuan', 'api',
+      'login', 'logout', 'daftar', 'profil', 'profile', 'pengaturan',
+      'settings', 'dashboard', 'system', 'sistem', 'pencatatkeuanganku',
+      'pencatat', 'keuanganku', 'official', 'resmi'
+    ]::text[]);
+$$;
+
+-- Fungsi ini dipanggil check constraint saat pengguna memperbarui profil.
+revoke all on function public.is_valid_username(text) from public, anon;
+grant execute on function public.is_valid_username(text) to authenticated;
+
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  username text,
+  monthly_limit numeric(14,2),
+  username_changed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profiles_username_format check (
+    username is null or public.is_valid_username(username)
+  ),
+  constraint profiles_monthly_limit_positive check (
+    monthly_limit is null or monthly_limit > 0
+  )
+);
+
+-- Username selalu disimpan huruf kecil, sehingga indeks unik ini juga
+-- menjamin keunikan tanpa membedakan huruf besar/kecil.
+create unique index if not exists profiles_username_key
+  on public.profiles (username)
+  where username is not null;
+
+-- Profil untuk pengguna yang sudah terdaftar sebelum fitur ini ada.
+-- Username dibiarkan kosong agar dapat diatur dari halaman profil.
+insert into public.profiles (user_id)
+select u.id from auth.users as u
+on conflict (user_id) do nothing;
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Users can read their own profile" on public.profiles;
+create policy "Users can read their own profile"
+  on public.profiles for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own profile" on public.profiles;
+create policy "Users can update their own profile"
+  on public.profiles for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+revoke all on table public.profiles from public, anon, authenticated;
+grant select on table public.profiles to authenticated;
+-- Login dengan username memakai service role di server untuk mencari user_id
+-- berdasarkan username. Role ini melewati RLS, jadi hanya dipakai di route server.
+grant select on table public.profiles to service_role;
+-- Hanya username dan limit yang dapat diubah langsung dari browser.
+grant update (username, monthly_limit) on table public.profiles to authenticated;
+
+-- Membuat profil otomatis saat pendaftaran akun baru.
+-- Username wajib dikirim lewat options.data.username pada supabase.auth.signUp.
+create or replace function public.handle_new_user_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_username text;
+begin
+  v_username := lower(btrim(coalesce(new.raw_user_meta_data ->> 'username', '')));
+
+  if v_username = '' then
+    raise exception 'username_required' using errcode = 'P0001';
+  end if;
+
+  insert into public.profiles (user_id, username)
+  values (new.id, v_username);
+
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user_profile() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_created_profile on auth.users;
+create trigger on_auth_user_created_profile
+  after insert on auth.users
+  for each row execute function public.handle_new_user_profile();
+
+-- Menjaga aturan perubahan username:
+-- - username tidak dapat dihapus setelah diatur;
+-- - perubahan berikutnya menunggu 7 hari sejak perubahan terakhir
+--   (selaras dengan USERNAME_CHANGE_COOLDOWN_DAYS di lib/profile.ts);
+-- - kolom waktu perubahan tidak dapat dimanipulasi langsung.
+create or replace function public.profiles_before_update()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_username text;
+begin
+  if new.user_id is distinct from old.user_id then
+    raise exception 'user_id_immutable' using errcode = 'P0001';
+  end if;
+
+  v_username := lower(btrim(new.username));
+
+  if v_username is distinct from old.username then
+    if v_username is null or v_username = '' then
+      raise exception 'username_required' using errcode = 'P0001';
+    end if;
+
+    if old.username is not null
+       and old.username_changed_at is not null
+       and old.username_changed_at > now() - interval '7 days' then
+      raise exception 'username_cooldown' using errcode = 'P0001';
+    end if;
+
+    new.username := v_username;
+    new.username_changed_at := now();
+  else
+    new.username := old.username;
+    new.username_changed_at := old.username_changed_at;
+  end if;
+
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke all on function public.profiles_before_update() from public, anon, authenticated;
+
+drop trigger if exists profiles_before_update on public.profiles;
+create trigger profiles_before_update
+  before update on public.profiles
+  for each row execute function public.profiles_before_update();
+
+-- Cek ketersediaan username dari aplikasi (termasuk saat pendaftaran).
+-- Hanya mengembalikan boolean, bukan data profil pengguna lain.
+create or replace function public.is_username_available(p_username text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select
+    public.is_valid_username(v.username)
+    and not exists (
+      select 1 from public.profiles as p where p.username = v.username
+    )
+  from (
+    select lower(btrim(coalesce(p_username, ''))) as username
+  ) as v;
+$$;
+
+revoke all on function public.is_username_available(text) from public;
+grant execute on function public.is_username_available(text) to anon, authenticated;
+
 alter table public.transactions enable row level security;
 
 drop policy if exists "Users can read their own transactions" on public.transactions;

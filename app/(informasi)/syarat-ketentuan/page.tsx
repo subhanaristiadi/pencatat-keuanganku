@@ -78,6 +78,21 @@ export default function TermsPage() {
               memperbaruinya bila berubah.
             </li>
             <li>
+              Anda wajib mengisi username saat mendaftar. Username harus
+              mengikuti aturan format yang berlaku, unik, dan tidak boleh
+              meniru identitas pihak lain atau menggunakan nama cadangan.
+            </li>
+            <li>
+              Username dapat diubah melalui halaman Profil dengan verifikasi
+              kata sandi, paling banyak satu kali setiap 7 hari. Anda
+              bertanggung jawab atas username yang Anda pilih.
+            </li>
+            <li>
+              Anda dapat masuk menggunakan alamat email terdaftar atau
+              username. Username tidak membedakan huruf besar dan kecil. Fitur
+              lupa kata sandi selalu dikirim ke email yang terdaftar.
+            </li>
+            <li>
               Anda bertanggung jawab menjaga kerahasiaan kata sandi dan akses
               ke email yang digunakan untuk mendaftar.
             </li>
@@ -97,8 +112,9 @@ export default function TermsPage() {
           <p>
             Pencatat Keuanganku membantu Anda mencatat pemasukan dan
             pengeluaran pribadi, menghitung ringkasan bulanan, membuat laporan
-            Excel, menampilkan Dashboard Analitik, dan secara opsional mencatat
-            transaksi melalui Telegram.
+            Excel, menampilkan Dashboard Analitik, menghitung Kondisi Keuangan
+            berdasarkan limit pengeluaran bulanan yang Anda tetapkan, dan secara
+            opsional mencatat transaksi melalui Telegram.
           </p>
           <p>
             Aplikasi tidak terhubung langsung ke rekening bank atau dompet
@@ -200,7 +216,10 @@ export default function TermsPage() {
           <h2>8. Penghentian akun</h2>
           <p>
             Anda dapat berhenti menggunakan layanan kapan saja dan meminta
-            penghapusan akun melalui kontak resmi. Penghapusan akun bersifat
+            penghapusan akun melalui halaman Profil atau kontak resmi. Tombol
+            permintaan hapus akun hanya membuka draft email; akun tidak terhapus
+            otomatis. Kami akan memverifikasi kepemilikan akun sebelum
+            menghapus akun beserta data terkait. Penghapusan akun bersifat
             permanen, jadi unduh laporan yang Anda perlukan terlebih dahulu.
           </p>
           <p>

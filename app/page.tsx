@@ -10,13 +10,19 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  CircleHelp,
+  Clock3,
   LogOut,
   Plus,
   Pencil,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldX,
   SkipBack,
   SkipForward,
   Trash2,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import { Session } from "@supabase/supabase-js";
@@ -26,6 +32,7 @@ import SiteFooter from "./site-footer";
 import ThemeToggle from "./theme-toggle";
 import {
   CATEGORIES,
+  Profile,
   Transaction,
   TransactionCategory,
   TransactionType,
@@ -38,6 +45,19 @@ import {
 } from "@/lib/pagination";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { fetchMonthTransactions } from "@/lib/month-transactions";
+import { validateUsername } from "@/lib/profile";
+import { parseLoginIdentifier } from "@/lib/login-identifier";
+import {
+  PROFILE_COLUMNS,
+  ProfileRow,
+  parseProfileRow,
+} from "@/lib/profile-data";
+import {
+  evaluateFinancialCondition,
+  FinancialCondition,
+  formatConditionPercent,
+} from "@/lib/financial-condition";
+import { formatRupiah } from "@/lib/currency";
 import AnalyticsDashboardExport from "./analytics-dashboard-export";
 import MonthlySummaryExport from "./monthly-summary-export";
 import TelegramSettings from "./telegram-settings";
@@ -47,6 +67,123 @@ const currency = new Intl.NumberFormat("id-ID", {
   currency: "IDR",
   maximumFractionDigits: 0,
 });
+
+const conditionIcons = {
+  aman: <ShieldCheck size={22} aria-hidden="true" />,
+  waspada: <ShieldAlert size={22} aria-hidden="true" />,
+  tidak_aman: <ShieldX size={22} aria-hidden="true" />,
+  belum_diatur: <CircleHelp size={22} aria-hidden="true" />,
+  belum_berjalan: <Clock3 size={22} aria-hidden="true" />,
+} as const;
+
+function FinancialConditionCard({
+  condition,
+  expense,
+  limit,
+  loading,
+  error,
+}: {
+  condition: FinancialCondition;
+  expense: number;
+  limit: number | null;
+  loading: boolean;
+  error: string;
+}) {
+  if (loading) {
+    return (
+      <section
+        className="condition-card condition-loading"
+        aria-label="Kondisi keuangan"
+        aria-busy="true"
+      >
+        <span className="condition-icon">
+          <span className="spinner" />
+        </span>
+        <div className="condition-body">
+          <p className="eyebrow">KONDISI KEUANGAN</p>
+          <h2>Memuat kondisi keuangan…</h2>
+        </div>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section
+        className="condition-card condition-error"
+        aria-label="Kondisi keuangan"
+      >
+        <span className="condition-icon">
+          <CircleHelp size={22} aria-hidden="true" />
+        </span>
+        <div className="condition-body">
+          <p className="eyebrow">KONDISI KEUANGAN</p>
+          <h2>Belum dapat dimuat</h2>
+          <p className="condition-description">{error}</p>
+        </div>
+      </section>
+    );
+  }
+
+  const isNumeric = condition.status !== "belum_diatur" && condition.status !== "belum_berjalan";
+  const percentUsed = condition.percentUsed ?? 0;
+  const remaining = condition.remaining ?? 0;
+  const progressWidth = Math.min(100, Math.max(0, percentUsed));
+
+  const descriptions: Record<FinancialCondition["status"], string> = {
+    aman: "Pengeluaran bulan terpilih masih di bawah 80% limit bulanan.",
+    waspada:
+      "Pengeluaran bulan terpilih sudah mencapai 80% limit atau lebih, tetapi belum melebihi limit.",
+    tidak_aman: "Pengeluaran bulan terpilih melebihi limit bulanan.",
+    belum_diatur:
+      "Atur limit pengeluaran bulanan di halaman profil untuk melihat kondisi keuangan.",
+    belum_berjalan:
+      "Kondisi keuangan belum dapat dihitung untuk bulan yang belum berjalan.",
+  };
+
+  return (
+    <section
+      className={`condition-card condition-${condition.status}`}
+      aria-label="Kondisi keuangan"
+    >
+      <span className="condition-icon">{conditionIcons[condition.status]}</span>
+      <div className="condition-body">
+        <div className="condition-heading">
+          <div>
+            <p className="eyebrow">KONDISI KEUANGAN</p>
+            <h2>{condition.label}</h2>
+          </div>
+          <Link className="condition-link" href="/profil">
+            {limit === null ? "Atur limit" : "Ubah limit"}
+          </Link>
+        </div>
+        <p className="condition-description">{descriptions[condition.status]}</p>
+
+        {isNumeric && limit !== null && (
+          <>
+            <div
+              className="condition-progress"
+              role="progressbar"
+              aria-label="Pemakaian limit pengeluaran bulanan"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percentUsed)}
+            >
+              <span style={{ width: `${progressWidth}%` }} />
+            </div>
+            <p className="condition-detail">
+              <strong>{formatConditionPercent(percentUsed)}</strong> dari limit{" "}
+              {formatRupiah(limit)} · Pengeluaran {formatRupiah(expense)} ·{" "}
+              {remaining >= 0
+                ? `Sisa limit ${formatRupiah(remaining)}`
+                : `Melebihi limit ${formatRupiah(Math.abs(remaining))}`}
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 const today = () => {
   const date = new Date();
@@ -62,6 +199,10 @@ export default function Home() {
   >("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [signupUsername, setSignupUsername] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<{
     totalPemasukan: number;
@@ -246,9 +387,58 @@ export default function Home() {
     }
   }, [session, loadTransactions]);
 
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setProfile(null);
+      setProfileError("");
+      setProfileLoading(false);
+      return;
+    }
+
+    const client = supabase;
+    const userId = session.user.id;
+    let active = true;
+
+    setProfileLoading(true);
+    setProfileError("");
+
+    client
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data, error: profileQueryError }) => {
+        if (!active) return;
+
+        if (profileQueryError) {
+          setProfile(null);
+          setProfileError(`Gagal memuat profil: ${profileQueryError.message}`);
+        } else if (!data) {
+          setProfile(null);
+          setProfileError(
+            "Profil tidak ditemukan. Pastikan skema database terbaru sudah dijalankan."
+          );
+        } else {
+          setProfile(parseProfileRow(data as ProfileRow));
+        }
+
+        setProfileLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+
   const income = summary?.totalPemasukan ?? 0;
   const expense = summary?.totalPengeluaran ?? 0;
   const balance = openingBalance + income - expense;
+  const financialCondition = evaluateFinancialCondition({
+    month,
+    currentMonth: today().slice(0, 7),
+    expense,
+    limit: profile?.monthlyLimit ?? null,
+  });
 
   useEffect(() => {
     if (!supabase || !session?.user.id) return;
@@ -469,6 +659,107 @@ export default function Home() {
       return;
     }
 
+    let loginEmail: string | null = null;
+
+    if (authMode === "login") {
+      const parsed = parseLoginIdentifier(email);
+
+      if (parsed.kind === "invalid") {
+        setError(parsed.message);
+        setLoading(false);
+        return;
+      }
+
+      if (parsed.kind === "username") {
+        try {
+          const response = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: parsed.username,
+              password,
+            }),
+          });
+
+          const payload = (await response.json().catch(() => null)) as
+            | {
+                session?: {
+                  access_token?: string;
+                  refresh_token?: string;
+                };
+                error?: string;
+              }
+            | null;
+
+          if (!response.ok) {
+            const serverMessage = payload?.error?.trim();
+            setError(
+              serverMessage ||
+                (response.status === 401
+                  ? "Username atau kata sandi salah."
+                  : "Login gagal diproses. Coba lagi beberapa saat.")
+            );
+          } else if (
+            !payload?.session?.access_token ||
+            !payload?.session?.refresh_token
+          ) {
+            setError("Login gagal diproses. Coba lagi beberapa saat.");
+          } else {
+            const { error: setSessionError } = await supabase.auth.setSession({
+              access_token: payload.session.access_token,
+              refresh_token: payload.session.refresh_token,
+            });
+
+            if (setSessionError) {
+              setError(
+                "Login berhasil, tetapi sesi gagal disimpan. Coba lagi."
+              );
+            } else {
+              setMessage("Berhasil masuk.");
+            }
+          }
+        } catch {
+          setError("Login gagal diproses. Periksa koneksi lalu coba lagi.");
+        }
+
+        setLoading(false);
+        return;
+      }
+
+      loginEmail = parsed.email;
+    }
+
+    let signupUsernameValue: string | null = null;
+
+    if (authMode === "signup") {
+      const validation = validateUsername(signupUsername);
+
+      if (!validation.valid) {
+        setError(validation.message);
+        setLoading(false);
+        return;
+      }
+
+      signupUsernameValue = validation.username;
+
+      const { data: available, error: availabilityError } = await supabase.rpc(
+        "is_username_available",
+        { p_username: signupUsernameValue }
+      );
+
+      if (availabilityError) {
+        setError(`Gagal memeriksa username: ${availabilityError.message}`);
+        setLoading(false);
+        return;
+      }
+
+      if (!available) {
+        setError("Username sudah dipakai. Pilih username lain.");
+        setLoading(false);
+        return;
+      }
+    }
+
     const result =
       authMode === "signup"
         ? await supabase.auth.signUp({
@@ -476,10 +767,11 @@ export default function Home() {
             password,
             options: {
               emailRedirectTo: `${window.location.origin}/?confirmed=1`,
+              data: { username: signupUsernameValue },
             },
           })
         : await supabase.auth.signInWithPassword({
-            email: email.trim(),
+            email: loginEmail ?? email.trim(),
             password,
           });
 
@@ -487,8 +779,11 @@ export default function Home() {
       setError(
         authMode === "login" &&
           result.error.message.toLowerCase() === "invalid login credentials"
-          ? "Email atau kata sandi salah. Lupa password? Silahkan klik tombol lupa password."
-          : result.error.message
+          ? "Email/username atau kata sandi salah. Lupa password? Silahkan klik tombol lupa password."
+          : authMode === "signup" &&
+              result.error.message.toLowerCase().includes("database error")
+            ? "Pendaftaran gagal disimpan. Pastikan username belum dipakai, lalu coba lagi."
+            : result.error.message
       );
     } else if (
       authMode === "signup" &&
@@ -677,7 +972,19 @@ export default function Home() {
           <ThemeToggle />
           {session && (
             <>
-              <span className="user-email">{session.user.email}</span>
+              <Link
+                className="profile-link"
+                href="/profil"
+                title="Buka profil"
+                aria-label="Buka profil"
+              >
+                <UserRound size={15} aria-hidden="true" />
+                <span>
+                  {profile?.username
+                    ? `@${profile.username}`
+                    : session.user.email}
+                </span>
+              </Link>
               <button
                 className="icon-button"
                 onClick={handleLogout}
@@ -759,9 +1066,9 @@ export default function Home() {
               </h2>
               <p>
                 {authMode === "login"
-                  ? "Masuk untuk melihat catatan keuangan Anda."
+                  ? "Masuk dengan email atau username untuk melihat catatan keuangan Anda."
                   : authMode === "signup"
-                    ? "Daftar menggunakan email dan kata sandi."
+                    ? "Daftar dengan username, email, dan kata sandi."
                     : authMode === "forgot-password"
                       ? "Masukkan email Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi."
                       : "Masukkan kata sandi baru untuk akun Anda."}
@@ -769,16 +1076,46 @@ export default function Home() {
             </div>
 
             <form onSubmit={handleAuth} className="stack-form">
+              {authMode === "signup" && (
+                <label>
+                  Username
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    minLength={4}
+                    maxLength={20}
+                    value={signupUsername}
+                    onChange={(e) =>
+                      setSignupUsername(e.target.value.toLowerCase())
+                    }
+                    placeholder="contoh: subhan_01"
+                  />
+                  <small className="field-hint">
+                    4–20 karakter: huruf, angka, dan garis bawah (_). Diawali
+                    huruf.
+                  </small>
+                </label>
+              )}
+
               {authMode !== "reset-password" && (
                 <label>
-                  Email
+                  {authMode === "login" ? "Email atau username" : "Email"}
                   <input
-                    type="email"
-                    autoComplete="email"
+                    type={authMode === "login" ? "text" : "email"}
+                    autoComplete={authMode === "login" ? "username" : "email"}
+                    autoCapitalize={authMode === "login" ? "none" : undefined}
+                    spellCheck={authMode === "login" ? false : undefined}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
+                    placeholder={
+                      authMode === "login"
+                        ? "nama@email.com atau username"
+                        : "nama@email.com"
+                    }
                   />
                 </label>
               )}
@@ -926,6 +1263,14 @@ export default function Home() {
               />
             </div>
           </section>
+
+          <FinancialConditionCard
+            condition={financialCondition}
+            expense={expense}
+            limit={profile?.monthlyLimit ?? null}
+            loading={profileLoading || (!profile && !profileError)}
+            error={profileError}
+          />
 
           <section className="summary-grid">
             <article className="summary-card opening-balance-card">

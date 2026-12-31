@@ -2,8 +2,8 @@ export const SITE_INFO = {
   name: "Pencatat Keuanganku",
   operator: "Pencatat Keuanganku",
   contactEmail: "subhanaris.rachman@gmail.com",
-  updatedLabel: "30 Desember 2026",
-  updatedIso: "2026-12-30",
+  updatedLabel: "31 Desember 2026",
+  updatedIso: "2026-12-31",
 } as const;
 
 export const CONTACT_MAILTO = `mailto:${SITE_INFO.contactEmail}`;
