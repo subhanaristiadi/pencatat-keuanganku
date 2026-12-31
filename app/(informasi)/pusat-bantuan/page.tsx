@@ -206,14 +206,16 @@ export default function HelpCenterPage() {
           <FaqItem question="Bisakah saya mengedit transaksi?">
             <p>
               Bisa. Pada <strong>Riwayat transaksi</strong>, tekan ikon pensil
-              di transaksi yang ingin diubah. Anda dapat mengubah tanggal,
-              jumlah, deskripsi, dan kategori, lalu pilih{" "}
-              <strong>Simpan perubahan</strong>.
+              di transaksi yang ingin diubah. Anda dapat mengubah tipe
+              pemasukan atau pengeluaran, tanggal, jumlah, deskripsi, dan
+              kategori, lalu pilih <strong>Simpan perubahan</strong>.
             </p>
             <p>
-              Tipe pemasukan atau pengeluaran tidak dapat diubah melalui
-              formulir edit. Jika tipe salah, hapus transaksi tersebut lalu
-              buat transaksi baru.
+              Setelah tipe diubah, ringkasan bulanan dan kartu{" "}
+              <strong>Kondisi Keuangan</strong> dihitung ulang dari data
+              terbaru. Jika tipe diubah menjadi pengeluaran, kategori{" "}
+              <strong>Gaji</strong> otomatis diganti menjadi{" "}
+              <strong>Makanan</strong>.
             </p>
           </FaqItem>
 

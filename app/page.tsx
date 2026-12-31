@@ -214,6 +214,7 @@ export default function Home() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editDraft, setEditDraft] = useState({
     tanggal: "",
+    tipe: "pengeluaran" as TransactionType,
     jumlah: "",
     deskripsi: "",
     kategori: "Makanan" as TransactionCategory,
@@ -869,6 +870,7 @@ export default function Home() {
     setEditingTransaction(item);
     setEditDraft({
       tanggal: item.tanggal,
+      tipe: item.tipe,
       jumlah: String(item.jumlah),
       deskripsi: item.deskripsi,
       kategori: item.kategori,
@@ -911,6 +913,7 @@ export default function Home() {
       .from("transactions")
       .update({
         tanggal: editDraft.tanggal,
+        tipe: editDraft.tipe,
         jumlah: amount,
         deskripsi: description,
         kategori: editDraft.kategori,
@@ -1528,6 +1531,44 @@ export default function Home() {
                       title="Tutup"
                     >
                       ×
+                    </button>
+                  </div>
+
+                  <div className="segmented" role="group" aria-label="Tipe transaksi">
+                    <button
+                      type="button"
+                      className={
+                        editDraft.tipe === "pengeluaran"
+                          ? "selected expense-choice"
+                          : ""
+                      }
+                      onClick={() =>
+                        setEditDraft({
+                          ...editDraft,
+                          tipe: "pengeluaran",
+                          kategori:
+                            editDraft.kategori === "Gaji"
+                              ? "Makanan"
+                              : editDraft.kategori,
+                        })
+                      }
+                      disabled={updatingTransaction}
+                    >
+                      Pengeluaran
+                    </button>
+                    <button
+                      type="button"
+                      className={
+                        editDraft.tipe === "pemasukan"
+                          ? "selected income-choice"
+                          : ""
+                      }
+                      onClick={() =>
+                        setEditDraft({ ...editDraft, tipe: "pemasukan" })
+                      }
+                      disabled={updatingTransaction}
+                    >
+                      Pemasukan
                     </button>
                   </div>
 

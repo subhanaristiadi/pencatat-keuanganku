@@ -134,7 +134,8 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Tombol **Cetak / PDF** membuka dialog cetak browser; filter dan tab lampiran bekerja.
 - [ ] Jika tab baru diblokir browser, dashboard tetap diunduh sebagai file HTML dan pesan tampil.
 - [ ] Filter pemasukan/pengeluaran bekerja.
-- [ ] Pengguna dapat mengedit tanggal, jumlah, deskripsi, dan kategori transaksinya sendiri.
+- [ ] Pengguna dapat mengedit tipe (pemasukan/pengeluaran), tanggal, jumlah, deskripsi, dan kategori transaksinya sendiri.
+- [ ] Setelah tipe transaksi diubah, ringkasan bulanan, kartu Kondisi Keuangan, dan filter riwayat mencerminkan tipe yang baru.
 - [ ] Simpan edit menjalankan `UPDATE` ke `public.transactions` dengan filter `id` transaksi dan `user_id` pengguna aktif.
 - [ ] Setelah edit berhasil, riwayat dan ringkasan bulanan dimuat ulang dari Supabase.
 - [ ] Setelah browser di-refresh atau pengguna login ulang, nilai transaksi hasil edit tetap tersimpan.
@@ -168,7 +169,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Jeda ganti username 7 hari dihitung di trigger database (`USERNAME_CHANGE_COOLDOWN_DAYS` di UI). UI memakai `profiles.username_changed_at` untuk menampilkan sisa masa tunggu.
 - Permintaan hapus akun tidak memiliki route API; `lib/account-deletion.ts` menyusun tautan `mailto:` dan Gmail compose. Penghapusan akun tetap manual oleh pengelola.
 - Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran per kategori/riwayat limit per bulan.
-- Fitur edit transaksi hanya mengubah `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `tipe`, `id`, `user_id`, dan `created_at` tidak diubah melalui form edit.
+- Form edit transaksi mengubah `tipe`, `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `id`, `user_id`, dan `created_at` tidak diubah. Saat tipe diubah menjadi pengeluaran, kategori `Gaji` otomatis diganti `Makanan` (sama seperti form tambah transaksi).
 - Update transaksi dilakukan dari browser menggunakan Supabase client yang memakai sesi pengguna. Keberhasilan update bergantung pada autentikasi, privilege tabel, dan RLS `UPDATE` yang benar pada project Supabase aktif.
 - Verifikasi pengguna bahwa sinkronisasi hasil edit sudah berjalan baik di Supabase; checklist tetap perlu dijalankan kembali setelah perubahan kode atau konfigurasi.
 - Source sudah ditambahkan ke repository, tetapi build dan uji integrasi perlu dijalankan setelah clone pada environment yang memiliki Node.js dan project Supabase.
