@@ -18,6 +18,8 @@ export type MonthOption = {
   label: string;
 };
 
+export const MONTH_OPTIONS_START = "2026-01";
+
 function parseYear(month: string): number | null {
   const year = Number(month.slice(0, 4));
   return Number.isInteger(year) && year > 0 ? year : null;
@@ -35,18 +37,19 @@ export function formatMonthLabel(month: string): string {
 export function buildMonthOptions(
   selectedMonth: string,
   currentMonth: string,
-  options: { yearsBack?: number; yearsAhead?: number } = {}
+  options: { startMonth?: string; yearsAhead?: number } = {}
 ): MonthOption[] {
-  const { yearsBack = 5, yearsAhead = 1 } = options;
+  const { startMonth = MONTH_OPTIONS_START, yearsAhead = 1 } = options;
   const currentYear = parseYear(currentMonth) ?? new Date().getFullYear();
   const selectedYear = parseYear(selectedMonth) ?? currentYear;
-  const minYear = Math.min(currentYear - yearsBack, selectedYear);
+  const minYear = parseYear(startMonth) ?? currentYear;
   const maxYear = Math.max(currentYear + yearsAhead, selectedYear);
   const result: MonthOption[] = [];
 
   for (let year = maxYear; year >= minYear; year -= 1) {
     for (let monthIndex = 11; monthIndex >= 0; monthIndex -= 1) {
       const value = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+      if (value < startMonth) continue;
       result.push({
         value,
         label: `${MONTH_NAMES[monthIndex]} ${year}`,
