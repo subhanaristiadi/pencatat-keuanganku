@@ -160,6 +160,11 @@ html[data-theme="dark"] .theme-sun { display: block; }
 .auth-layout { min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(330px, .75fr); align-items: center; gap: clamp(35px, 8vw, 110px); max-width: 1000px; margin: 0 auto; padding: 45px 0 65px; }
 .intro-panel h1 { max-width: 480px; font-size: clamp(34px, 4.5vw, 52px); letter-spacing: -2px; line-height: 1.12; margin: 0; }
 .intro-panel > p:not(.eyebrow) { max-width: 430px; color: var(--muted); line-height: 1.8; font-size: 14px; margin: 20px 0 25px; }
+.intro-highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 480px; margin: 0 0 8px; }
+.intro-highlight { padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.intro-highlight > span { display: grid; place-items: center; width: 30px; height: 30px; color: var(--primary); background: var(--green-bg); border-radius: 9px; margin-bottom: 9px; }
+.intro-highlight strong { display: block; margin: 0 0 4px; color: var(--ink); font-size: 12px; }
+.intro-highlight p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .intro-stat { display: flex; align-items: center; gap: 10px; margin-top: 13px; font-size: 12px; color: var(--secondary); }
 .intro-stat span { display: grid; place-items: center; width: 25px; height: 25px; color: var(--primary); background: var(--green-bg); border-radius: 8px; }
 .auth-card, .setup-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 29px; }
@@ -200,6 +205,10 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
   .panel { padding: 17px; }
   .auth-card { padding: 23px 19px; }
   .intro-panel h1 { font-size: 36px; }
+  .intro-highlights { grid-template-columns: 1fr; gap: 8px; }
+  .intro-highlight { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; align-items: start; padding: 11px 12px; }
+  .intro-highlight > span { grid-row: span 2; margin-bottom: 0; }
+  .intro-highlight strong { margin-bottom: 2px; }
   .setup-card { margin: 35px auto; padding: 24px 19px; }
   .setup-card h1 { font-size: 24px; }
   .transaction-row { gap: 9px; }

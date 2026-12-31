@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BarChart3,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -1039,9 +1040,35 @@ export default function Home() {
             <p className="eyebrow">CATAT • PANTAU • EVALUASI</p>
             <h1>Kenali ke mana uang Anda pergi.</h1>
             <p>
-              Catat pemasukan dan pengeluaran dalam satu tempat. Ringkasan
-              bulanan diperbarui dari transaksi yang tersimpan.
+              Catat pemasukan dan pengeluaran, tetapkan limit bulanan, lalu
+              lihat ke mana uang Anda pergi lewat Dashboard Analitik.
             </p>
+            <div className="intro-highlights">
+              <div className="intro-highlight">
+                <span>
+                  <ShieldCheck size={18} />
+                </span>
+                <div>
+                  <strong>Kondisi Keuangan</strong>
+                  <p>
+                    Pantau pengeluaran terhadap limit bulanan: Aman, Waspada,
+                    atau Tidak aman.
+                  </p>
+                </div>
+              </div>
+              <div className="intro-highlight">
+                <span>
+                  <BarChart3 size={18} />
+                </span>
+                <div>
+                  <strong>Dashboard Analitik</strong>
+                  <p>
+                    Grafik arus kas, komposisi kategori, dan 10 pengeluaran
+                    terbesar. Ekspor juga ke Excel.
+                  </p>
+                </div>
+              </div>
+            </div>
             <div className="intro-stat">
               <span>
                 <Check size={17} />
