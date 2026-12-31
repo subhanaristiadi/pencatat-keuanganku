@@ -17,6 +17,7 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Edit transaksi disimpan langsung ke `public.transactions` melalui operasi Supabase `UPDATE`; setelah berhasil, riwayat dan ringkasan bulanan dimuat ulang.
 - Ekspor laporan keuangan bulanan dalam format Excel (`.xlsx`).
 - **Dashboard Analitik** untuk bulan yang dipilih: tombol di samping **Laporan Bulanan** membuat dashboard HTML mandiri di tab baru (grafik arus kas harian, komposisi kategori, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi dan ringkasan harian, serta tombol cetak/PDF). Tema dashboard mengikuti tema aplikasi aktif saat dibuat.
+- **Integrasi Telegram (opsional):** menghubungkan akun Telegram untuk mencatat transaksi lewat chat. Selama terhubung, bot mengirim satu pengingat harian sekitar pukul 18.00 WITA. Pengguna yang belum mencatat bertanggal hari itu mendapat ajakan mencatat; yang sudah mencatat mendapat ucapan terima kasih beserta jumlah transaksinya. Pencatatan dari web dan Telegram sama-sama dihitung.
 - Halaman **Kebijakan Privasi**, **Syarat & Ketentuan**, dan **Pusat Bantuan** yang dapat dibuka tanpa login melalui footer aplikasi. Tautan persetujuan juga ditampilkan saat mendaftar akun.
 - Row Level Security (RLS) agar pengguna hanya dapat membaca dan mengelola transaksinya sendiri.
 - Layout responsif untuk desktop dan ponsel.
@@ -58,9 +59,13 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
    NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
    SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+   TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN
+   TELEGRAM_WEBHOOK_SECRET=YOUR_RANDOM_WEBHOOK_SECRET
+   TELEGRAM_BOT_USERNAME=YourBotUsername
+   CRON_SECRET=YOUR_RANDOM_CRON_SECRET
    ```
 
-   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk login username dan fitur Telegram. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan membagikan nilainya.
+   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk login username dan fitur Telegram. `CRON_SECRET` melindungi endpoint pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan membagikan nilainya.
 
 6. Jalankan aplikasi:
 
@@ -73,10 +78,29 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 ## Deploy ke Vercel
 
 1. Import repository ini ke Vercel.
-2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` pada Environment Variables Vercel untuk environment yang digunakan (Preview dan Production). `SUPABASE_SERVICE_ROLE_KEY` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`.
-3. Deploy. Setelah perubahan environment variables, lakukan redeploy.
-4. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
-5. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tipe pemasukan/pengeluaran, tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), serta akses dari perangkat/browser lain.
+2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, variabel Telegram, dan `CRON_SECRET` pada Environment Variables Vercel untuk environment yang digunakan (Preview dan Production). `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`.
+3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.telegram_reminder_deliveries` dan fungsi `public.telegram_claim_reminder` tersedia. Tanpa migrasi ini endpoint pengingat akan mengembalikan error saat dijalankan.
+4. Deploy. Setelah perubahan environment variables, lakukan redeploy.
+5. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
+6. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tipe pemasukan/pengeluaran, tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), pengingat harian Telegram, serta akses dari perangkat/browser lain.
+
+## Pengingat harian Telegram
+
+- `vercel.json` menjadwalkan `GET /api/cron/telegram-reminder` dengan cron `0 10 * * *` UTC, yaitu pukul 18.00 WITA. Pada paket Vercel Hobby, eksekusi dapat bergeser dalam rentang 18.00–18.59 WITA.
+- Endpoint hanya menerima `Authorization: Bearer <CRON_SECRET>`. Vercel Cron mengirim header tersebut secara otomatis bila environment variable `CRON_SECRET` tersedia.
+- Semua akun di `public.telegram_links` menerima satu pesan per tanggal WITA. Jika ada transaksi tersimpan dengan `tanggal` sama, pesannya berupa ucapan terima kasih dan jumlah transaksi; jika belum ada, pesannya berupa ajakan mencatat. Keduanya memiliki tombol **Buka aplikasi**.
+- Klaim pengiriman disimpan di `public.telegram_reminder_deliveries` dengan primary key `(user_id, reminder_date)`. Pengguna berstatus `sent` atau `sending` dilewati pada eksekusi berikutnya. Baris `failed` dapat diklaim ulang pada hari yang sama.
+- Kegagalan sementara Telegram dicoba ulang paling banyak satu kali dalam eksekusi yang sama. `retry_after` lebih dari dua detik tidak ditunggu; pengguna ditandai gagal dan dapat dicoba lagi lewat pemanggilan manual pada hari yang sama. Tidak ada pengiriman susulan untuk tanggal yang sudah lewat.
+- Catatan pengiriman lebih tua dari 90 hari dibersihkan saat endpoint berjalan.
+
+Untuk mencoba ulang pengiriman yang gagal pada hari yang sama, panggil endpoint produksi dengan secret yang sama:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:CRON_SECRET" }
+Invoke-RestMethod -Uri "https://DOMAIN_PRODUKSI/api/cron/telegram-reminder" -Headers $headers
+```
+
+Respons berisi ringkasan `reminderDate`, `linked`, `sent`, `skipped`, dan `failed`.
 
 ## Reset kata sandi
 
@@ -123,6 +147,8 @@ Tabel `public.profiles` menyimpan data profil per pengguna:
 
 RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `UPDATE` untuk role `authenticated` dibatasi pada kolom `username` dan `monthly_limit`. Trigger `on_auth_user_created_profile` membuat profil saat pendaftaran dan menolak pendaftaran tanpa metadata `username`; trigger `profiles_before_update` menegakkan aturan username dan jeda 7 hari. RPC `is_username_available(text)` hanya mengembalikan boolean untuk cek ketersediaan username tanpa membuka data profil pengguna lain.
 
+Tabel `public.telegram_reminder_deliveries` mencatat klaim pengiriman pengingat harian: `user_id`, `reminder_date` (tanggal WITA), `message_kind` (`nudge` atau `thanks`), `transaction_count`, `status` (`sending`, `sent`, atau `failed`), `claimed_at`, `sent_at`, dan `error_code`. Primary key `(user_id, reminder_date)` mencegah pengiriman ganda. Tabel ini hanya dapat diakses `service_role`; klaim dilakukan lewat RPC `telegram_claim_reminder`.
+
 ## Keamanan penting
 
 - **Jangan pernah** menaruh Supabase `service_role` key di `.env.local` frontend atau variabel yang diawali `NEXT_PUBLIC_`.
@@ -131,6 +157,7 @@ RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `
 - Template dashboard di `public/analytics-dashboard-template.html` hanya berisi tampilan dan logika; data bulanan diambil dari Supabase di browser setelah login lalu disuntikkan ke salinan HTML di memori, sehingga file publik tidak memuat data keuangan pengguna.
 - Verifikasi kata sandi saat ganti username dilakukan di UI dengan `signInWithPassword`. Aturan format, keunikan, dan jeda 7 hari ditegakkan di database, tetapi pemilik sesi yang valid secara teknis masih dapat memanggil API Supabase langsung tanpa memasukkan kata sandi. Untuk penegakan kata sandi di sisi server, diperlukan Edge Function.
 - Login username di `/api/auth/login` memakai `SUPABASE_SERVICE_ROLE_KEY` di server untuk mencari `user_id` dari `public.profiles`, lalu mengambil email lewat Supabase Admin API dan memverifikasi kata sandi dengan anon client di server. Respons hanya mengembalikan `access_token` dan `refresh_token` (tanpa email). Pastikan role `service_role` memiliki hak `SELECT` pada `public.profiles` (sudah disertakan di `supabase/schema.sql`). Jika key belum diatur, login email tetap berjalan dan login username mengembalikan pesan bahwa fitur belum dikonfigurasi.
+- Endpoint `/api/cron/telegram-reminder` hanya menerima `Authorization: Bearer <CRON_SECRET>`; tanpa secret yang cocok endpoint mengembalikan `401`. Jangan memberi awalan `NEXT_PUBLIC_` pada `CRON_SECRET`.
 - Tombol **Request hapus akun** hanya membuka draft email ke `SITE_INFO.contactEmail`; akun tidak terhapus otomatis. Penghapusan dilakukan manual oleh pengelola setelah verifikasi.
 - Saat menjalankan ulang `supabase/schema.sql` di project yang sudah ada, trigger pendaftaran baru langsung aktif. Akun yang dibuat lewat Supabase Dashboard tanpa `raw_user_meta_data.username` akan ditolak; buat akun lewat halaman **Daftar** atau isi metadata username terlebih dahulu.
 - Untuk produksi, pertimbangkan verifikasi email dan kebijakan kata sandi yang sesuai.
@@ -140,6 +167,8 @@ RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `
 ```text
 app/                 UI dashboard, autentikasi, transaksi
 app/api/auth/login/  Route login username (service role di server)
+app/api/telegram/    Route tautan Telegram dan webhook bot
+app/api/cron/telegram-reminder/  Endpoint cron pengingat harian (CRON_SECRET)
 app/profil/          Halaman Profil: username, limit bulanan, permintaan hapus akun
 app/(informasi)/     Halaman Kebijakan Privasi, Syarat & Ketentuan, dan Pusat Bantuan
 app/site-footer.tsx  Footer tautan informasi di seluruh halaman aplikasi
@@ -152,10 +181,11 @@ public/analytics-dashboard-template.html  Template dashboard analitik (tanpa dat
 supabase/schema.sql  Skema tabel, constraints, index, RLS
 docs/                Dokumentasi workflow dan testing
 workflows/            Export n8n lama yang disanitasi (referensi)
+vercel.json           Jadwal Vercel Cron untuk pengingat harian Telegram
 ```
 
-Folder `workflows/` dan dokumentasi n8n lama dipertahankan sebagai referensi proyek sebelumnya. Aplikasi web ini tidak memerlukan Telegram atau n8n untuk pencatatan transaksi sehari-hari.
+Folder `workflows/` dan dokumentasi n8n lama dipertahankan sebagai referensi proyek sebelumnya. Aplikasi web ini tidak memerlukan Telegram atau n8n untuk pencatatan transaksi sehari-hari; Telegram hanya diperlukan untuk integrasi chat dan pengingat harian.
 
 ## Status verifikasi
 
-Kode sumber sudah ditambahkan ke repository, tetapi belum dapat dianggap production-ready sebelum dependency install/build, konfigurasi Supabase, dan uji end-to-end dilakukan pada environment yang memiliki akses ke project Supabase. Untuk database yang sudah ada, jalankan ulang seluruh `supabase/schema.sql` di Supabase SQL Editor agar tabel saldo awal dan `public.profiles` beserta trigger/RPC-nya tersedia. Lihat [panduan setup dan testing](docs/web-app-setup.md).
+Kode sumber sudah ditambahkan ke repository, tetapi belum dapat dianggap production-ready sebelum dependency install/build, konfigurasi Supabase, dan uji end-to-end dilakukan pada environment yang memiliki akses ke project Supabase. Untuk database yang sudah ada, jalankan ulang seluruh `supabase/schema.sql` di Supabase SQL Editor agar tabel saldo awal, `public.profiles`, tabel pengingat Telegram, dan fungsi/RPC terkait tersedia. Lihat [panduan setup dan testing](docs/web-app-setup.md).

@@ -114,7 +114,8 @@ export default function TermsPage() {
             pengeluaran pribadi, menghitung ringkasan bulanan, membuat laporan
             Excel, menampilkan Dashboard Analitik, menghitung Kondisi Keuangan
             berdasarkan limit pengeluaran bulanan yang Anda tetapkan, dan secara
-            opsional mencatat transaksi melalui Telegram.
+            opsional mencatat transaksi serta menerima pengingat harian melalui
+            Telegram selama akun Telegram terhubung.
           </p>
           <p>
             Aplikasi tidak terhubung langsung ke rekening bank atau dompet
