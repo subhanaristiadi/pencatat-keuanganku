@@ -358,20 +358,40 @@ create table if not exists public.telegram_updates (
 create index if not exists telegram_updates_received_idx
   on public.telegram_updates (received_at);
 
+-- Satu baris per pengguna per tanggal WITA. Baris ini mencegah pengingat
+-- harian terkirim dua kali pada hari yang sama.
+create table if not exists public.telegram_reminder_deliveries (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reminder_date date not null,
+  message_kind text not null check (message_kind in ('nudge', 'thanks')),
+  transaction_count integer not null default 0 check (transaction_count >= 0),
+  status text not null default 'sending' check (status in ('sending', 'sent', 'failed')),
+  claimed_at timestamptz not null default now(),
+  sent_at timestamptz,
+  error_code text check (error_code is null or char_length(error_code) <= 100),
+  primary key (user_id, reminder_date)
+);
+
+create index if not exists telegram_reminder_deliveries_date_idx
+  on public.telegram_reminder_deliveries (reminder_date);
+
 alter table public.telegram_links enable row level security;
 alter table public.telegram_link_requests enable row level security;
 alter table public.telegram_pending_transactions enable row level security;
 alter table public.telegram_updates enable row level security;
+alter table public.telegram_reminder_deliveries enable row level security;
 
 revoke all on table public.telegram_links from public, anon, authenticated;
 revoke all on table public.telegram_link_requests from public, anon, authenticated;
 revoke all on table public.telegram_pending_transactions from public, anon, authenticated;
 revoke all on table public.telegram_updates from public, anon, authenticated;
+revoke all on table public.telegram_reminder_deliveries from public, anon, authenticated;
 
 grant all on table public.telegram_links to service_role;
 grant all on table public.telegram_link_requests to service_role;
 grant all on table public.telegram_pending_transactions to service_role;
 grant all on table public.telegram_updates to service_role;
+grant all on table public.telegram_reminder_deliveries to service_role;
 
 -- Mencatat update_id Telegram untuk mencegah pemrosesan ganda.
 -- Update berstatus failed, atau processing yang macet lebih dari 5 menit,
@@ -622,12 +642,69 @@ begin
 end;
 $$;
 
+-- Mengklaim pengiriman pengingat harian untuk satu pengguna dan tanggal.
+-- Klaim baru atau klaim ulang (hanya untuk status 'failed') mengembalikan true.
+-- Baris 'sent' atau 'sending' tidak dapat diklaim lagi, sehingga retry tidak
+-- mengirim pesan ganda.
+create or replace function public.telegram_claim_reminder(
+  p_user_id uuid,
+  p_reminder_date date,
+  p_message_kind text,
+  p_transaction_count integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_affected integer;
+begin
+  if p_message_kind not in ('nudge', 'thanks') then
+    raise exception 'invalid reminder message kind' using errcode = '22023';
+  end if;
+
+  if p_transaction_count is null or p_transaction_count < 0 then
+    raise exception 'invalid reminder transaction count' using errcode = '22023';
+  end if;
+
+  insert into public.telegram_reminder_deliveries (
+    user_id,
+    reminder_date,
+    message_kind,
+    transaction_count,
+    status,
+    claimed_at
+  ) values (
+    p_user_id,
+    p_reminder_date,
+    p_message_kind,
+    p_transaction_count,
+    'sending',
+    now()
+  )
+  on conflict (user_id, reminder_date) do update
+    set message_kind = excluded.message_kind,
+        transaction_count = excluded.transaction_count,
+        status = 'sending',
+        claimed_at = now(),
+        sent_at = null,
+        error_code = null
+    where public.telegram_reminder_deliveries.status = 'failed';
+
+  get diagnostics v_affected = row_count;
+  return v_affected > 0;
+end;
+$$;
+
 revoke all on function public.telegram_receive_update(bigint, text, text) from public, anon, authenticated;
 revoke all on function public.telegram_link_complete(text, text, text, text) from public, anon, authenticated;
 revoke all on function public.telegram_confirm_transaction(uuid, text) from public, anon, authenticated;
 revoke all on function public.telegram_cancel_transaction(uuid, text) from public, anon, authenticated;
+revoke all on function public.telegram_claim_reminder(uuid, date, text, integer) from public, anon, authenticated;
 
 grant execute on function public.telegram_receive_update(bigint, text, text) to service_role;
 grant execute on function public.telegram_link_complete(text, text, text, text) to service_role;
 grant execute on function public.telegram_confirm_transaction(uuid, text) to service_role;
 grant execute on function public.telegram_cancel_transaction(uuid, text) to service_role;
+grant execute on function public.telegram_claim_reminder(uuid, date, text, integer) to service_role;

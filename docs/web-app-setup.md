@@ -65,9 +65,10 @@ Buat file `.env.local` berdasarkan `.env.example`:
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+CRON_SECRET=YOUR_RANDOM_CRON_SECRET
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY` hanya untuk server (login username dan Telegram). Jangan memberi awalan `NEXT_PUBLIC_`.
+`SUPABASE_SERVICE_ROLE_KEY` hanya untuk server (login username dan Telegram). `CRON_SECRET` melindungi endpoint cron pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` pada keduanya. Variabel Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`) diperlukan untuk fitur Telegram.
 
 Kemudian:
 
@@ -145,12 +146,16 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Akun A tidak dapat membaca, mengubah, atau menghapus data akun B melalui API Supabase.
 - [ ] Setelah logout lalu login kembali, data akun yang benar dimuat.
 - [ ] Aplikasi tetap usable pada ukuran layar ponsel.
+- [ ] `GET /api/cron/telegram-reminder` tanpa `Authorization: Bearer <CRON_SECRET>` yang benar ditolak dengan `401`.
+- [ ] Pemanggilan endpoint pengingat mengirim satu pesan ke tiap akun yang terhubung ke Telegram: ajakan mencatat bila belum ada transaksi bertanggal hari itu (WITA), atau ucapan terima kasih beserta jumlah transaksi bila sudah ada.
+- [ ] Pemanggilan kedua pada tanggal WITA yang sama tidak mengirim pesan lagi ke akun yang sudah berstatus `sent`.
+- [ ] Akun yang memutus koneksi Telegram tidak menerima pengingat.
 - [ ] `npm run build` berhasil sebelum deployment.
 
 ## 4. Deployment Vercel
 
 1. Import repository GitHub ke Vercel.
-2. Tambahkan environment variables yang sama pada project Vercel, termasuk `SUPABASE_SERVICE_ROLE_KEY` untuk Preview dan Production (hanya server, tanpa awalan `NEXT_PUBLIC_`).
+2. Tambahkan environment variables yang sama pada project Vercel, termasuk `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` untuk Preview dan Production (hanya server, tanpa awalan `NEXT_PUBLIC_`). `vercel.json` mendaftarkan cron `GET /api/cron/telegram-reminder` pada `0 10 * * *` UTC (18.00 WITA).
 3. Deploy dan periksa build log.
 4. Atur **Site URL** dan **Redirect URLs** di Supabase untuk domain Vercel yang digunakan, termasuk URL yang dipakai oleh fitur reset kata sandi.
 5. Jalankan checklist pengujian pada domain deployment, bukan hanya di localhost.

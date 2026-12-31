@@ -416,6 +416,21 @@ export default function HelpCenterPage() {
             </p>
           </FaqItem>
 
+          <FaqItem question="Apakah bot mengirim pengingat harian?">
+            <p>
+              Ya. Selama akun Telegram terhubung, bot mengirim satu pengingat
+              setiap hari sekitar pukul 18.00 WITA. Jika belum ada transaksi
+              bertanggal hari itu, bot mengajak Anda mencatat. Jika sudah ada,
+              bot mengucapkan terima kasih dan menyebut jumlah transaksi hari
+              itu. Pencatatan dari aplikasi web maupun Telegram sama-sama
+              dihitung.
+            </p>
+            <p>
+              Pengingat hanya dikirim sekali per hari. Pengingat berhenti
+              otomatis setelah koneksi Telegram diputus.
+            </p>
+          </FaqItem>
+
           <FaqItem question="Tautan Telegram tidak valid atau sudah kedaluwarsa. Apa yang harus dilakukan?">
             <p>
               Kembali ke panel Telegram di aplikasi, lalu buat tautan baru
@@ -428,9 +443,9 @@ export default function HelpCenterPage() {
           <FaqItem question="Bagaimana cara memutuskan koneksi Telegram?">
             <p>
               Di panel Telegram, tekan <strong>Putuskan koneksi</strong>. Bot
-              tidak lagi mencatat transaksi dari chat tersebut, dan draf yang
-              belum disimpan tidak dapat lagi diproses. Transaksi yang sudah
-              tersimpan tetap ada di aplikasi.
+              tidak lagi mencatat transaksi atau mengirim pengingat harian ke
+              chat tersebut, dan draf yang belum disimpan tidak dapat lagi
+              diproses. Transaksi yang sudah tersimpan tetap ada di aplikasi.
             </p>
           </FaqItem>
         </section>

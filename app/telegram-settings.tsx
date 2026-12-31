@@ -213,7 +213,7 @@ export default function TelegramSettings({ session }: { session: Session }) {
 
     if (
       !window.confirm(
-        "Putuskan koneksi Telegram? Bot tidak akan mencatat transaksi dari akun Telegram ini sampai dihubungkan lagi."
+        "Putuskan koneksi Telegram? Bot tidak akan mencatat transaksi atau mengirim pengingat harian ke akun Telegram ini sampai dihubungkan lagi."
       )
     ) {
       return;
@@ -248,7 +248,9 @@ export default function TelegramSettings({ session }: { session: Session }) {
       setLinkUrl(null);
       setLinkExpiresAt(null);
       setHintOpen(false);
-      setMessage("Koneksi Telegram diputus. Bot tidak lagi mencatat transaksi dari akun tersebut.");
+      setMessage(
+        "Koneksi Telegram diputus. Bot tidak lagi mencatat transaksi atau mengirim pengingat harian ke akun tersebut."
+      );
     } catch {
       setError("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.");
     } finally {
@@ -274,7 +276,10 @@ export default function TelegramSettings({ session }: { session: Session }) {
             </span>
             <div>
               <h2 id="telegram-heading">Telegram</h2>
-              <p>Catat pemasukan dan pengeluaran langsung dari chat Telegram.</p>
+              <p>
+                Catat pemasukan dan pengeluaran langsung dari chat Telegram, serta terima
+                pengingat harian.
+              </p>
             </div>
           </div>
 
@@ -319,7 +324,8 @@ export default function TelegramSettings({ session }: { session: Session }) {
               <div className="telegram-copy">
                 <p>
                   Hubungkan akun Telegram pribadi Anda ke akun aplikasi ini. Setelah
-                  terhubung, cukup kirim pesan seperti transaksi biasa.
+                  terhubung, cukup kirim pesan seperti transaksi biasa. Bot juga mengirim
+                  pengingat harian sekali sehari sekitar pukul 18.00 WITA.
                 </p>
                 <div className="telegram-example">
                   <code>belanja di alfamart 30rb</code>
@@ -427,6 +433,11 @@ export default function TelegramSettings({ session }: { session: Session }) {
                 tersebut, lalu konfirmasi dengan tombol <strong>Simpan</strong>.
               </p>
               <ul className="telegram-help">
+                <li>
+                  Bot mengirim pengingat harian sekali sehari sekitar pukul 18.00 WITA.
+                  Pengingat berisi ajakan mencatat, atau ucapan terima kasih jika sudah
+                  mencatat hari itu.
+                </li>
                 <li>
                   Contoh: <code>belanja di alfamart 30rb</code>
                 </li>

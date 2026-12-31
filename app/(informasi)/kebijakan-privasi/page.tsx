@@ -101,8 +101,12 @@ export default function PrivacyPolicyPage() {
               Telegram, kami memproses ID chat, nama pengguna, nama depan,
               waktu koneksi, serta draf transaksi, status, dan waktu
               kedaluwarsanya. Kami juga menyimpan catatan teknis pembaruan
-              Telegram untuk mencegah pemrosesan ganda. Setelah koneksi
-              diputus, bot tidak lagi memproses pesan baru dari chat tersebut.
+              Telegram untuk mencegah pemrosesan ganda. Selama terhubung, bot
+              mengirim pengingat harian; kami menyimpan tanggal, jenis pesan,
+              jumlah transaksi hari itu, status pengiriman, waktu kirim, dan
+              kode kesalahan teknis bila pengiriman gagal. Catatan pengiriman
+              disimpan hingga 90 hari. Setelah koneksi diputus, bot tidak lagi
+              memproses pesan baru atau mengirim pengingat ke chat tersebut.
             </li>
             <li>
               <strong>Data teknis.</strong> Alamat IP, informasi perangkat atau
@@ -145,9 +149,11 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Integrasi Telegram (opsional).</strong> Mencatat transaksi
-              dari chat Telegram yang Anda hubungkan. Pemrosesan ini berdasarkan
-              persetujuan Anda saat mengaktifkan integrasi dan dapat dihentikan
-              dengan memutus koneksi.
+              dari chat Telegram yang Anda hubungkan dan mengirim pengingat
+              harian sekitar pukul 18.00 WITA. Isi pengingat menyesuaikan ada
+              atau tidaknya transaksi bertanggal hari itu. Pemrosesan ini
+              berdasarkan persetujuan Anda saat mengaktifkan integrasi dan
+              dapat dihentikan dengan memutus koneksi.
             </li>
             <li>
               <strong>Keamanan dan keandalan.</strong> Mencegah akses tidak

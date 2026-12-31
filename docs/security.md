@@ -4,7 +4,7 @@ This repository is public. Treat every committed file as readable by anyone.
 
 ## Never commit
 
-- Telegram bot tokens
+- Telegram bot tokens, webhook secrets, or `CRON_SECRET`
 - AI/provider API keys
 - n8n credential objects or credential identifiers
 - Google service-account JSON or OAuth tokens
