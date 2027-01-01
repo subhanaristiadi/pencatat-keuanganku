@@ -128,10 +128,11 @@ export async function POST(request: Request) {
   });
 
   const { data: signInData, error: signInError } =
-    await authClient.auth.signInWithPassword(
-      { email: userData.user.email, password },
-      { captchaToken }
-    );
+    await authClient.auth.signInWithPassword({
+      email: userData.user.email,
+      password,
+      options: captchaToken ? { captchaToken } : undefined,
+    });
 
   if (signInError) {
     const code = errorCode(signInError);

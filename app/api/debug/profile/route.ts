@@ -47,10 +47,11 @@ export async function GET(request: Request) {
         detectSessionInUrl: false,
       },
     });
-    const { error } = await client.auth.signInWithPassword(
-      { email: adminUser.email, password: "DefinitelyWrongPassword123!" },
-      { captchaToken: testToken }
-    );
+    const { error } = await client.auth.signInWithPassword({
+      email: adminUser.email,
+      password: "DefinitelyWrongPassword123!",
+      options: { captchaToken: testToken },
+    });
     signInTest = error
       ? { code: (error as { code?: string }).code, status: error.status, message: error.message }
       : { unexpectedSuccess: true };
