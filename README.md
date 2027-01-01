@@ -4,7 +4,8 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 
 ## Fitur aplikasi
 
-- Daftar akun dan login dengan email atau username. Login email diproses langsung oleh Supabase Auth; login username melalui route server `/api/auth/login` sehingga email akun tidak pernah dikirim ke browser. Kata sandi tetap diverifikasi oleh Supabase Auth.
+- Daftar akun dan login dengan email atau username. Login email diproses langsung oleh Supabase Auth; login username melalui route server `/api/auth/login` sehingga email akun tidak pernah dikirim ke browser. Kata sandi tetap diverifikasi oleh Supabase Auth. Semua alur (daftar, login email, login username, lupa password) dilindungi CAPTCHA Cloudflare Turnstile yang diverifikasi oleh Supabase Auth.
+- Kata sandi baru minimal 8 karakter saat daftar dan reset password. Akun lama dengan kata sandi lebih pendek tetap dapat login; aturan 8 karakter berlaku saat membuat atau mengganti kata sandi.
 - **Username wajib** saat mendaftar: 4–20 karakter, huruf kecil/angka/garis bawah (`_`), diawali huruf, diakhiri huruf/angka, tanpa `__`, unik tanpa membedakan huruf besar/kecil, dan menolak nama cadangan.
 - Halaman **Profil** (`/profil`) untuk mengubah username (dengan verifikasi kata sandi saat ini dan jeda 7 hari), mengatur atau menghapus limit pengeluaran bulanan, serta meminta penghapusan akun melalui email.
 - **Kondisi Keuangan** di dashboard: membandingkan total pengeluaran bulan terpilih dengan limit bulanan — **Aman** (<80%), **Waspada** (80%–100%), **Tidak aman** (>100%), **Belum diatur** (limit kosong), atau **Belum berjalan** (bulan di masa depan).
@@ -63,9 +64,10 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
    TELEGRAM_WEBHOOK_SECRET=YOUR_RANDOM_WEBHOOK_SECRET
    TELEGRAM_BOT_USERNAME=YourBotUsername
    CRON_SECRET=YOUR_RANDOM_CRON_SECRET
+   NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_TURNSTILE_SITE_KEY
    ```
 
-   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk login username dan fitur Telegram. `CRON_SECRET` melindungi endpoint pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan membagikan nilainya.
+   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk login username dan fitur Telegram. `CRON_SECRET` melindungi endpoint pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan membagikan nilainya. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` adalah sitekey publik Cloudflare Turnstile; secret key Turnstile cukup disimpan di dashboard Supabase (Settings → Authentication → Bot and Abuse Protection), bukan di environment aplikasi.
 
 6. Jalankan aplikasi:
 
@@ -78,7 +80,7 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 ## Deploy ke Vercel
 
 1. Import repository ini ke Vercel.
-2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, variabel Telegram, dan `CRON_SECRET` pada Environment Variables Vercel untuk environment yang digunakan (Preview dan Production). `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`.
+2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, variabel Telegram, `CRON_SECRET`, dan `NEXT_PUBLIC_TURNSTILE_SITE_KEY` pada Environment Variables Vercel untuk environment yang digunakan (Production, dan Preview bila dipakai). `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`. Aktifkan Turnstile di Supabase Settings → Authentication → Bot and Abuse Protection dengan secret key Cloudflare Turnstile.
 3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.telegram_reminder_deliveries` dan fungsi `public.telegram_claim_reminder` tersedia. Tanpa migrasi ini endpoint pengingat akan mengembalikan error saat dijalankan.
 4. Deploy. Setelah perubahan environment variables, lakukan redeploy.
 5. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
@@ -156,11 +158,14 @@ Tabel `public.telegram_reminder_deliveries` mencatat klaim pengiriman pengingat 
 - Jangan commit file `.env.local` atau data transaksi nyata.
 - Template dashboard di `public/analytics-dashboard-template.html` hanya berisi tampilan dan logika; data bulanan diambil dari Supabase di browser setelah login lalu disuntikkan ke salinan HTML di memori, sehingga file publik tidak memuat data keuangan pengguna.
 - Verifikasi kata sandi saat ganti username dilakukan di UI dengan `signInWithPassword`. Aturan format, keunikan, dan jeda 7 hari ditegakkan di database, tetapi pemilik sesi yang valid secara teknis masih dapat memanggil API Supabase langsung tanpa memasukkan kata sandi. Untuk penegakan kata sandi di sisi server, diperlukan Edge Function.
-- Login username di `/api/auth/login` memakai `SUPABASE_SERVICE_ROLE_KEY` di server untuk mencari `user_id` dari `public.profiles`, lalu mengambil email lewat Supabase Admin API dan memverifikasi kata sandi dengan anon client di server. Respons hanya mengembalikan `access_token` dan `refresh_token` (tanpa email). Pastikan role `service_role` memiliki hak `SELECT` pada `public.profiles` (sudah disertakan di `supabase/schema.sql`). Jika key belum diatur, login email tetap berjalan dan login username mengembalikan pesan bahwa fitur belum dikonfigurasi.
+- Login username di `/api/auth/login` memakai `SUPABASE_SERVICE_ROLE_KEY` di server untuk mencari `user_id` dari `public.profiles`, lalu mengambil email lewat Supabase Admin API dan memverifikasi kata sandi dengan `signInWithPassword` di server. Route meneruskan `captchaToken` ke `options.captchaToken` agar Supabase Auth yang memverifikasi Turnstile; jangan memverifikasi token yang sama dua kali karena token Turnstile sekali pakai. Respons hanya mengembalikan `access_token` dan `refresh_token` (tanpa email). Pastikan role `service_role` memiliki hak `SELECT` pada `public.profiles` (sudah disertakan di `supabase/schema.sql`). Jika key belum diatur, login email tetap berjalan dan login username mengembalikan pesan bahwa fitur belum dikonfigurasi.
+- CAPTCHA Cloudflare Turnstile (mode Managed) aktif untuk daftar, login email, login username, dan lupa password. Token dikirim dari browser dan diverifikasi oleh Supabase Auth. Secret key Turnstile disimpan di dashboard Supabase (Settings → Authentication → Bot and Abuse Protection), bukan di Vercel. Jika CAPTCHA diaktifkan di Supabase, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` wajib benar di environment aplikasi.
+- Minimum password length diatur ke 8 di Supabase Authentication (Provider Email) dan divalidasi di form daftar serta reset password. Form login sengaja tidak membatasi panjang agar pengguna lama dengan kata sandi 6–7 karakter tetap bisa masuk; sesuai dokumentasi Supabase, pengguna lama tetap dapat login dengan kata sandi lamanya.
+- Header keamanan (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) diatur di `next.config.ts`. CSP memisahkan mode development (`unsafe-eval` untuk React refresh) dan production, serta mengizinkan Google Fonts dan Cloudflare Turnstile.
 - Endpoint `/api/cron/telegram-reminder` hanya menerima `Authorization: Bearer <CRON_SECRET>`; tanpa secret yang cocok endpoint mengembalikan `401`. Jangan memberi awalan `NEXT_PUBLIC_` pada `CRON_SECRET`.
 - Tombol **Request hapus akun** hanya membuka draft email ke `SITE_INFO.contactEmail`; akun tidak terhapus otomatis. Penghapusan dilakukan manual oleh pengelola setelah verifikasi.
 - Saat menjalankan ulang `supabase/schema.sql` di project yang sudah ada, trigger pendaftaran baru langsung aktif. Akun yang dibuat lewat Supabase Dashboard tanpa `raw_user_meta_data.username` akan ditolak; buat akun lewat halaman **Daftar** atau isi metadata username terlebih dahulu.
-- Untuk produksi, pertimbangkan verifikasi email dan kebijakan kata sandi yang sesuai.
+- Konfigurasi produksi saat ini: konfirmasi email aktif, minimum password length 8, CAPTCHA Turnstile aktif di Supabase, dan rate limit default Supabase (sign-in 1800/jam per IP, email 30/jam). Leaked Password Protection belum aktif karena hanya tersedia di plan Pro; MFA TOTP tersedia di server tetapi fitur pendaftaran MFA di aplikasi belum dibuat.
 
 ## Struktur repository
 

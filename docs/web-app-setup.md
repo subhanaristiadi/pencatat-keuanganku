@@ -13,6 +13,23 @@
 
 Pada Supabase Authentication, pilih metode Email sesuai kebutuhan. Jika **Confirm email** aktif, pendaftaran dapat memerlukan klik tautan konfirmasi sebelum sesi login tersedia.
 
+### CAPTCHA Turnstile dan kebijakan kata sandi
+
+Aplikasi memakai **Cloudflare Turnstile** (widget mode Managed) pada daftar akun, login email, login username, dan lupa password. Verifikasi token dilakukan sepenuhnya oleh **Supabase Auth**; aplikasi tidak memiliki route verifikasi Turnstile sendiri dan tidak membutuhkan `TURNSTILE_SECRET_KEY` di Vercel.
+
+Konfigurasi yang diperlukan:
+
+1. Buat widget Turnstile di dashboard Cloudflare, lalu salin **sitekey** dan **secret key**.
+2. Isi `NEXT_PUBLIC_TURNSTILE_SITE_KEY` di `.env.local` dan environment Vercel dengan sitekey tersebut.
+3. Di Supabase dashboard, buka **Settings → Authentication → Bot and Abuse Protection**, aktifkan **Enable CAPTCHA protection**, pilih provider **Turnstile**, lalu tempel secret key Cloudflare dan klik **Save**.
+4. Set **Minimum password length** ke `8` di **Authentication → Providers → Email**.
+
+Catatan:
+
+- Token Turnstile hanya bisa dipakai sekali. Login username meneruskan token ke `signInWithPassword` (`options.captchaToken`) di server; jangan menambahkan verifikasi manual kedua di route.
+- Aturan minimal 8 karakter berlaku untuk pendaftaran baru dan reset/ganti kata sandi. Pengguna lama dengan kata sandi 6–7 karakter tetap bisa login; form login sengaja tidak diberi `minLength`.
+- Jika CAPTCHA dinonaktifkan di Supabase (misalnya untuk pengembangan lokal), `NEXT_PUBLIC_TURNSTILE_SITE_KEY` boleh dikosongkan dan widget tidak ditampilkan. Konfigurasi environment dan Supabase harus saling cocok: CAPTCHA aktif di Supabase tanpa sitekey di aplikasi akan membuat semua percobaan auth gagal.
+
 Agar tautan konfirmasi mengarah kembali ke aplikasi dan bukan ke `localhost`, atur **Authentication → URL Configuration**:
 
 - **Site URL**: `https://pencatat-keuanganku.vercel.app`
@@ -36,8 +53,8 @@ Pastikan provider Email aktif. Email memakai template **Reset Password** bawaan 
 
 Supabase Auth hanya menerima email saat login. Aplikasi menangani dua bentuk input:
 
-- **Email**: dikirim langsung dari browser ke `supabase.auth.signInWithPassword`.
-- **Username** (boleh diawali `@`, tidak membedakan huruf besar/kecil): dikirim ke route server `POST /api/auth/login` bersama kata sandi. Route mencari `user_id` di `public.profiles` dengan service role, mengambil email lewat Admin API, lalu memverifikasi kata sandi di server. Respons hanya berisi `access_token` dan `refresh_token`; email tidak dikirim balik ke browser. Setelah itu browser memanggil `supabase.auth.setSession`.
+- **Email**: dikirim langsung dari browser ke `supabase.auth.signInWithPassword` bersama token Turnstile (`options.captchaToken`).
+- **Username** (boleh diawali `@`, tidak membedakan huruf besar/kecil): dikirim ke route server `POST /api/auth/login` bersama kata sandi dan token Turnstile. Route mencari `user_id` di `public.profiles` dengan service role, mengambil email lewat Admin API, lalu memverifikasi kata sandi di server lewat `signInWithPassword` dengan meneruskan token ke `options.captchaToken`. Supabase Auth yang memverifikasi CAPTCHA; route tidak memverifikasi token secara terpisah. Respons hanya berisi `access_token` dan `refresh_token`; email tidak dikirim balik ke browser. Setelah itu browser memanggil `supabase.auth.setSession`.
 
 Pesan kredensial salah dibuat generik agar tidak membedakan username terdaftar dan tidak terdaftar. Jika `SUPABASE_SERVICE_ROLE_KEY` belum diatur, route mengembalikan status 503 dan login email tetap berjalan. Reset kata sandi tetap memakai email.
 
@@ -66,9 +83,10 @@ NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
 CRON_SECRET=YOUR_RANDOM_CRON_SECRET
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_TURNSTILE_SITE_KEY
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY` hanya untuk server (login username dan Telegram). `CRON_SECRET` melindungi endpoint cron pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` pada keduanya. Variabel Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`) diperlukan untuk fitur Telegram.
+`SUPABASE_SERVICE_ROLE_KEY` hanya untuk server (login username dan Telegram). `CRON_SECRET` melindungi endpoint cron pengingat harian. Jangan memberi awalan `NEXT_PUBLIC_` pada keduanya. Variabel Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`) diperlukan untuk fitur Telegram. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` berisi sitekey publik Cloudflare Turnstile; secret key Turnstile diatur di Supabase CAPTCHA protection, bukan di sini.
 
 Kemudian:
 
@@ -91,6 +109,8 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Login username dengan akun yang emailnya belum dikonfirmasi menampilkan pesan konfirmasi email.
 - [ ] Jika `SUPABASE_SERVICE_ROLE_KEY` belum tersedia, login username menampilkan pesan belum dikonfigurasi dan login email tetap berhasil.
 - [ ] Respons `POST /api/auth/login` tidak memuat alamat email.
+- [ ] Widget Turnstile tampil dan token terkirim saat daftar, login email, login username, dan lupa password; jika CAPTCHA aktif di Supabase tanpa token, permintaan ditolak.
+- [ ] Form daftar dan reset password menolak kata sandi kurang dari 8 karakter; login dengan akun lama yang kata sandinya 6–7 karakter tetap berhasil.
 - [ ] Pendaftaran menolak username kosong, kurang dari 4 atau lebih dari 20 karakter, karakter selain huruf/angka/`_`, awalan bukan huruf, akhiran `_`, `__`, dan nama cadangan seperti `admin`.
 - [ ] Username yang sudah dipakai (termasuk beda huruf besar/kecil) ditolak dengan pesan yang jelas, baik saat mendaftar maupun saat cek lewat RPC.
 - [ ] Pendaftaran lewat API tanpa metadata `username` ditolak trigger database.
@@ -155,7 +175,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 ## 4. Deployment Vercel
 
 1. Import repository GitHub ke Vercel.
-2. Tambahkan environment variables yang sama pada project Vercel, termasuk `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` untuk Preview dan Production (hanya server, tanpa awalan `NEXT_PUBLIC_`). `vercel.json` mendaftarkan cron `GET /api/cron/telegram-reminder` pada `0 10 * * *` UTC (18.00 WITA).
+2. Tambahkan environment variables yang sama pada project Vercel, termasuk `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` untuk environment yang digunakan (hanya server, tanpa awalan `NEXT_PUBLIC_`), serta `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. `vercel.json` mendaftarkan cron `GET /api/cron/telegram-reminder` pada `0 10 * * *` UTC (18.00 WITA). Pastikan Turnstile sudah aktif di Supabase **Settings → Authentication → Bot and Abuse Protection** dengan secret key Cloudflare.
 3. Deploy dan periksa build log.
 4. Atur **Site URL** dan **Redirect URLs** di Supabase untuk domain Vercel yang digunakan, termasuk URL yang dipakai oleh fitur reset kata sandi.
 5. Jalankan checklist pengujian pada domain deployment, bukan hanya di localhost.
@@ -168,7 +188,9 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Dashboard analitik dibuat sepenuhnya di browser: transaksi bulan aktif diambil dengan query berpaginasi yang sama seperti ekspor Excel (tetap terikat RLS), lalu dihitung oleh `lib/analytics-dashboard.ts` dan disuntikkan ke `public/analytics-dashboard-template.html`. Tidak ada route API, perubahan skema, atau layanan tambahan. Template publik tidak menyimpan data nyata; data hanya ada di salinan HTML yang dibuka di tab baru.
 - Tanggal ditampilkan menggunakan tanggal kalender dari database; aplikasi belum memiliki dukungan multi-currency.
 - Input jumlah saat ini berupa bilangan bulat rupiah di UI, walaupun kolom database mendukung dua angka desimal.
-- Login username memakai `app/api/auth/login/route.ts` dengan `getSupabaseAdmin()` (`lib/supabase-admin.ts`). `lib/login-identifier.ts` menentukan input sebagai email atau username. Route memerlukan `SUPABASE_SERVICE_ROLE_KEY` dan hak `SELECT` role `service_role` pada `public.profiles`. Email tidak pernah dikembalikan ke browser; hanya token sesi. Rate limit mengikuti Supabase Auth.
+- Login username memakai `app/api/auth/login/route.ts` dengan `getSupabaseAdmin()` (`lib/supabase-admin.ts`). `lib/login-identifier.ts` menentukan input sebagai email atau username. Route memerlukan `SUPABASE_SERVICE_ROLE_KEY` dan hak `SELECT` role `service_role` pada `public.profiles`. Email tidak pernah dikembalikan ke browser; hanya token sesi. Rate limit mengikuti Supabase Auth. Route wajib meneruskan `captchaToken` ke `signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined })`; jika CAPTCHA aktif di Supabase dan token tidak diteruskan, Supabase membalas `captcha_failed` dan login username gagal.
+- CAPTCHA Turnstile diatur di `lib/turnstile.tsx` (`TurnstileBox`) dan dipasang di `app/page.tsx`. Token dikirim ke Supabase untuk daftar, login email, login username, dan lupa password. Verifikasi manual di server sudah dihapus (tidak ada `lib/turnstile-server.ts`); token Turnstile sekali pakai sehingga verifikasi ganda akan menggagalkan login.
+- Header keamanan dan CSP diatur di `next.config.ts`. Mode development menambahkan `unsafe-eval` dan koneksi WebSocket untuk React refresh; production tidak. Domain yang diizinkan: `challenges.cloudflare.com` (Turnstile), `*.supabase.co`, serta Google Fonts.
 - **Kondisi Keuangan** dihitung di `lib/financial-condition.ts` dari total pengeluaran bulan yang dipilih (RPC `get_monthly_transaction_summary`) dan `profiles.monthly_limit`. Ambang memakai perbandingan integer sen: Aman bila `pengeluaran × 5 < limit × 4` (di bawah 80%), Waspada bila `80% ≤ pengeluaran ≤ 100%`, Tidak aman bila di atas 100%. Limit hanya satu nilai aktif, sehingga melihat bulan lama membandingkan pengeluaran bulan itu dengan limit saat ini.
 - Username disimpan huruf kecil di `profiles.username` dengan indeks unik parsial; aturan validasi ada di `lib/profile.ts` dan dicerminkan di fungsi SQL `public.is_valid_username(text)`. Jangan mengubah salah satunya tanpa menyelaraskan yang lain.
 - Jeda ganti username 7 hari dihitung di trigger database (`USERNAME_CHANGE_COOLDOWN_DAYS` di UI). UI memakai `profiles.username_changed_at` untuk menampilkan sisa masa tunggu.

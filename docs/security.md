@@ -23,6 +23,15 @@ This repository is public. Treat every committed file as readable by anyone.
 
 Revoking/rotating the secret at the provider is the first priority. Removing it from the latest commit does not remove it from Git history or copies already fetched. Clean repository history afterward when needed.
 
+## Web app controls (Next.js + Supabase)
+
+- **Authentication:** Supabase Auth with email confirmation for sign-up. Username login goes through `POST /api/auth/login` on the server; the account email is never returned to the browser.
+- **CAPTCHA:** Cloudflare Turnstile (Managed widget) on sign-up, email login, username login, and password reset. Tokens are verified only by Supabase Auth. The username login route forwards the token through `signInWithPassword({ options: { captchaToken } })`; do not verify the same single-use token twice. The Turnstile secret belongs in Supabase (Settings → Authentication → Bot and Abuse Protection), not in Vercel env vars. The app only needs the public `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Password policy:** Supabase minimum password length is 8 and the sign-up/reset forms enforce the same minimum. The login form intentionally has no minimum length so existing users with 6–7 character passwords can still sign in; Supabase may return a non-blocking `weakPassword` notice.
+- **Security headers:** `next.config.ts` sets CSP, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`. CSP allows Google Fonts and `challenges.cloudflare.com`; `unsafe-eval` is enabled only in development.
+- **RLS:** User data is protected by Row Level Security. `public.is_username_available(text)` is intentionally executable by `anon` and `authenticated` because it only returns a boolean. Telegram tables have RLS enabled with no policies and are accessed only with the service role.
+- **Supabase security checklist status:** Rate limits are left at safe defaults; MFA TOTP is enabled server-side (no app enrollment UI yet); Leaked Password Protection is unavailable on the Free plan; `rls_auto_enable` is a built-in Supabase event-trigger function and is intentionally left untouched.
+
 ## Importing the workflow
 
 The committed workflow JSON is a sanitized template, not a ready-to-run export. Replace placeholders in n8n, configure credentials securely, check the configured model and spreadsheet target, run the test checklist, and only then activate the workflow.
