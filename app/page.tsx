@@ -61,6 +61,7 @@ import {
 } from "@/lib/financial-condition";
 import { formatRupiah } from "@/lib/currency";
 import { buildMonthOptions } from "@/lib/month-options";
+import { TurnstileBox, turnstileEnabled } from "@/lib/turnstile";
 import AnalyticsDashboardExport from "./analytics-dashboard-export";
 import MonthlySummaryExport from "./monthly-summary-export";
 import TelegramSettings from "./telegram-settings";
@@ -239,6 +240,14 @@ export default function Home() {
   );
   const [typeFilter, setTypeFilter] = useState<"semua" | TransactionType>("semua");
   const [page, setPage] = useState(1);
+
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+
+  const resetTurnstile = useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileResetSignal((n) => n + 1);
+  }, []);
 
   const [draft, setDraft] = useState({
     tanggal: today(),
@@ -625,6 +634,15 @@ export default function Home() {
 
     if (!supabase) return;
 
+    // CAPTCHA aktif hanya bila sitekey tersedia. Saat aktif, semua mode
+    // auth (login, signup, lupa password) wajib membawa token Turnstile.
+    if (turnstileEnabled && !turnstileToken) {
+      setError(
+        "Verifikasi keamanan belum selesai. Tunggu sesaat lalu coba lagi."
+      );
+      return;
+    }
+
     setLoading(true);
     setError("");
     setMessage("");
@@ -633,6 +651,7 @@ export default function Home() {
       const { error: resetRequestError } =
         await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/`,
+          captchaToken: turnstileToken || undefined,
         });
 
       if (resetRequestError) {
@@ -650,6 +669,8 @@ export default function Home() {
     }
 
     if (authMode === "reset-password") {
+      // Flow ini hanya dijangkau setelah verifikasi via tautan email dari
+      // Supabase (PASSWORD_RECOVERY), sehingga CAPTCHA tidak diperlukan.
       const { error: updatePasswordError } = await supabase.auth.updateUser({
         password,
       });
@@ -686,6 +707,7 @@ export default function Home() {
             body: JSON.stringify({
               username: parsed.username,
               password,
+              captchaToken: turnstileToken || undefined,
             }),
           });
 
@@ -776,11 +798,15 @@ export default function Home() {
             options: {
               emailRedirectTo: `${window.location.origin}/?confirmed=1`,
               data: { username: signupUsernameValue },
+              captchaToken: turnstileToken || undefined,
             },
           })
         : await supabase.auth.signInWithPassword({
             email: loginEmail ?? email.trim(),
             password,
+            options: {
+              captchaToken: turnstileToken || undefined,
+            },
           });
 
     if (result.error) {
@@ -808,6 +834,8 @@ export default function Home() {
       setMessage("Berhasil masuk.");
     }
 
+    // Token Turnstile sekali pakai; siapkan token baru untuk percobaan berikutnya.
+    resetTurnstile();
     setLoading(false);
   }
 
@@ -1179,6 +1207,14 @@ export default function Home() {
 
               {error && <p className="notice error">{error}</p>}
               {message && <p className="notice success">{message}</p>}
+
+              {authMode !== "reset-password" && (
+                <TurnstileBox
+                  onToken={setTurnstileToken}
+                  onReset={resetTurnstile}
+                  resetSignal={turnstileResetSignal}
+                />
+              )}
 
               {authMode === "signup" && (
                 <p className="auth-consent">

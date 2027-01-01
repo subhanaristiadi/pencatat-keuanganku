@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { validateUsername } from "@/lib/profile";
+import { verifyTurnstileToken } from "@/lib/turnstile-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,13 +41,29 @@ export async function POST(request: Request) {
 
   const body =
     payload && typeof payload === "object"
-      ? (payload as { username?: unknown; password?: unknown })
+      ? (payload as {
+          username?: unknown;
+          password?: unknown;
+          captchaToken?: unknown;
+        })
       : {};
 
   const password = typeof body.password === "string" ? body.password : "";
 
   if (!password) {
     return jsonNoStore({ error: "Kata sandi wajib diisi." }, 400);
+  }
+
+  // Verifikasi CAPTCHA di server sebelum menyentuh database (kegagalan
+  // verifikasi dijawab sama seperti kredensial salah agar tidak membocorkan
+  // status verifikasi ke bot).
+  const captchaValid = await verifyTurnstileToken(
+    typeof body.captchaToken === "string" ? body.captchaToken : null,
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  );
+
+  if (!captchaValid) {
+    return jsonNoStore({ error: INVALID_CREDENTIALS }, 401);
   }
 
   if (password.length > 200) {
