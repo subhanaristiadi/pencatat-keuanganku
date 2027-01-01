@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { validateUsername } from "@/lib/profile";
-import { verifyTurnstileToken } from "@/lib/turnstile-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,16 +53,13 @@ export async function POST(request: Request) {
     return jsonNoStore({ error: "Kata sandi wajib diisi." }, 400);
   }
 
-  // Verifikasi CAPTCHA di server sebelum menyentuh database (kegagalan
-  // verifikasi dijawab sama seperti kredensial salah agar tidak membocorkan
-  // status verifikasi ke bot).
-  const captchaValid = await verifyTurnstileToken(
-    typeof body.captchaToken === "string" ? body.captchaToken : null
-  );
-
-  if (!captchaValid) {
-    return jsonNoStore({ error: INVALID_CREDENTIALS }, 401);
-  }
+  // CAPTCHA diverifikasi oleh Supabase Auth (captcha protection), sama seperti
+  // jalur login email. Token Turnstile diteruskan ke signInWithPassword di
+  // bawah, jadi jangan verifikasi ganda di sini: token hanya bisa dipakai sekali.
+  const captchaToken =
+    typeof body.captchaToken === "string" && body.captchaToken
+      ? body.captchaToken
+      : undefined;
 
   if (password.length > 200) {
     return jsonNoStore({ error: INVALID_CREDENTIALS }, 401);
@@ -132,10 +128,10 @@ export async function POST(request: Request) {
   });
 
   const { data: signInData, error: signInError } =
-    await authClient.auth.signInWithPassword({
-      email: userData.user.email,
-      password,
-    });
+    await authClient.auth.signInWithPassword(
+      { email: userData.user.email, password },
+      { captchaToken }
+    );
 
   if (signInError) {
     const code = errorCode(signInError);
@@ -157,7 +153,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (code === "invalid_credentials" || signInError.status === 400) {
+    if (
+      code === "invalid_credentials" ||
+      code === "captcha_failed" ||
+      signInError.status === 400
+    ) {
       return jsonNoStore({ error: INVALID_CREDENTIALS }, 401);
     }
 

@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** DEBUG SEMENTARA: cek apakah service_role di Vercel bisa membaca profiles & admin users. */
+/** DEBUG SEMENTARA: cek profil, admin lookup, dan sign-in (password dummy). */
 export async function GET(request: Request) {
-  const username = new URL(request.url).searchParams.get("username") ?? "";
+  const params = new URL(request.url).searchParams;
+  const username = params.get("username") ?? "";
+  const testToken = params.get("test");
   const admin = getSupabaseAdmin();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
 
   if (!admin) {
     return NextResponse.json({ adminClient: false, supabaseUrl: url });
@@ -34,6 +38,24 @@ export async function GET(request: Request) {
     adminUserError = res.error?.message ?? null;
   }
 
+  let signInTest: unknown = undefined;
+  if (testToken && adminUser?.email) {
+    const client = createClient(url, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+    const { error } = await client.auth.signInWithPassword(
+      { email: adminUser.email, password: "DefinitelyWrongPassword123!" },
+      { captchaToken: testToken }
+    );
+    signInTest = error
+      ? { code: (error as { code?: string }).code, status: error.status, message: error.message }
+      : { unexpectedSuccess: true };
+  }
+
   return NextResponse.json(
     {
       supabaseUrl: url,
@@ -43,6 +65,7 @@ export async function GET(request: Request) {
       profileError: profileError?.message ?? null,
       adminUser,
       adminUserError,
+      signInTest,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
