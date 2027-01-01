@@ -22,18 +22,39 @@ export async function verifyTurnstileToken(
 
   try {
     const body = new URLSearchParams({ secret, response: token });
-    if (remoteIp) body.set("remoteip", remoteIp);
+    // remoteip sengaja tidak dikirim: header proxy (x-forwarded-for) bisa
+    // memuat IP yang berbeda dari IP browser saat menyelesaikan challenge,
+    // sehingga siteverify menolak token yang sebenarnya sah.
 
     const response = await fetch(VERIFY_URL, {
       method: "POST",
       body,
     });
 
-    if (!response.ok) return false;
+    if (!response.ok) {
+      console.error("[turnstile] siteverify HTTP", response.status);
+      return false;
+    }
 
-    const result = (await response.json()) as { success?: boolean };
-    return result.success === true;
-  } catch {
+    const result = (await response.json()) as {
+      success?: boolean;
+      "error-codes"?: string[];
+    };
+
+    if (result.success !== true) {
+      console.error(
+        "[turnstile] siteverify failed",
+        JSON.stringify(result["error-codes"] ?? [])
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(
+      "[turnstile] siteverify request failed",
+      error instanceof Error ? error.message : "unknown"
+    );
     return false;
   }
 }

@@ -58,8 +58,7 @@ export async function POST(request: Request) {
   // verifikasi dijawab sama seperti kredensial salah agar tidak membocorkan
   // status verifikasi ke bot).
   const captchaValid = await verifyTurnstileToken(
-    typeof body.captchaToken === "string" ? body.captchaToken : null,
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+    typeof body.captchaToken === "string" ? body.captchaToken : null
   );
 
   if (!captchaValid) {
