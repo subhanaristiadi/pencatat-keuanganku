@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** DEBUG SEMENTARA: cek profil, admin lookup, dan sign-in (password dummy). */
+/** DEBUG SEMENTARA: cek token & raw sign-in dari environment Vercel. */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const username = params.get("username") ?? "";
-  const testToken = params.get("test");
+  const testToken = params.get("token") ?? "";
   const admin = getSupabaseAdmin();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
@@ -38,35 +37,42 @@ export async function GET(request: Request) {
     adminUserError = res.error?.message ?? null;
   }
 
-  let signInTest: unknown = undefined;
+  let rawSignInTest: unknown = undefined;
   if (testToken && adminUser?.email) {
-    const client = createClient(url, anonKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
+    const r = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json",
       },
+      body: JSON.stringify({
+        email: adminUser.email,
+        password: "DefinitelyWrongPassword123!",
+        gotrue_meta_security: { captcha_token: testToken },
+      }),
     });
-    const { error } = await client.auth.signInWithPassword({
-      email: adminUser.email,
-      password: "DefinitelyWrongPassword123!",
-      options: { captchaToken: testToken },
-    });
-    signInTest = error
-      ? { code: (error as { code?: string }).code, status: error.status, message: error.message }
-      : { unexpectedSuccess: true };
+    const text = await r.text();
+    rawSignInTest = {
+      tokenLen: testToken.length,
+      tokenTail: testToken.slice(-12),
+      httpStatus: r.status,
+      body: text.slice(0, 300),
+    };
   }
 
   return NextResponse.json(
     {
       supabaseUrl: url,
+      anonKeyPrefix: anonKey.slice(0, 16),
+      anonKeyLength: anonKey.length,
       adminClient: true,
       username,
       profile,
       profileError: profileError?.message ?? null,
       adminUser,
       adminUserError,
-      signInTest,
+      rawSignInTest,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
