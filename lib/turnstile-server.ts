@@ -58,3 +58,39 @@ export async function verifyTurnstileToken(
     return false;
   }
 }
+
+/** Sama seperti verifyTurnstileToken, tetapi mengembalikan kode error mentah. */
+export async function verifyTurnstileTokenWithCodes(
+  token: string | undefined | null
+): Promise<{ success: boolean; errorCodes: string[] }> {
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+
+  if (!secret) return { success: true, errorCodes: ["secret-not-configured"] };
+  if (!token) return { success: false, errorCodes: ["missing-token"] };
+
+  try {
+    const response = await fetch(VERIFY_URL, {
+      method: "POST",
+      body: new URLSearchParams({ secret, response: token }),
+    });
+
+    if (!response.ok) {
+      return { success: false, errorCodes: [`http-${response.status}`] };
+    }
+
+    const result = (await response.json()) as {
+      success?: boolean;
+      "error-codes"?: string[];
+    };
+
+    return {
+      success: result.success === true,
+      errorCodes: result["error-codes"] ?? [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      errorCodes: [error instanceof Error ? error.message : "unknown"],
+    };
+  }
+}
