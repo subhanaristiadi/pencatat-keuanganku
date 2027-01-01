@@ -109,7 +109,7 @@ export default function HelpCenterPage() {
           <FaqItem question="Bagaimana cara membuat akun?">
             <p>
               Buka halaman utama, pilih <strong>Daftar</strong>, lalu isi
-              username, email, dan kata sandi minimal 6 karakter. Username harus
+              username, email, dan kata sandi minimal 8 karakter. Username harus
               4–20 karakter, diawali huruf, hanya berisi huruf, angka, dan garis
               bawah (_), diakhiri huruf atau angka, tidak memuat dua garis bawah
               berturut-turut, serta bukan nama cadangan. Setelah menekan{" "}
@@ -162,7 +162,7 @@ export default function HelpCenterPage() {
             <p>
               Di halaman masuk, pilih <strong>Lupa password?</strong>, masukkan
               email, lalu pilih <strong>Kirim tautan reset</strong>. Buka tautan
-              dari email tersebut, masukkan kata sandi baru minimal 6 karakter,
+              dari email tersebut, masukkan kata sandi baru minimal 8 karakter,
               lalu simpan. Setelah itu, masuk kembali menggunakan kata sandi
               baru.
             </p>

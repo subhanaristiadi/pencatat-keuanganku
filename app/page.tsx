@@ -1196,11 +1196,15 @@ export default function Home() {
                         ? "current-password"
                         : "new-password"
                     }
-                    minLength={6}
+                    minLength={authMode === "login" ? undefined : 8}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
+                    placeholder={
+                      authMode === "login"
+                        ? "Kata sandi"
+                        : "Minimal 8 karakter"
+                    }
                   />
                 </label>
               )}
