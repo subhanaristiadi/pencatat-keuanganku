@@ -65,7 +65,11 @@ import {
   formatConditionPercent,
 } from "@/lib/financial-condition";
 import { formatRupiah } from "@/lib/currency";
-import { buildMonthOptions } from "@/lib/month-options";
+import { buildMonthOptions, formatMonthLabel } from "@/lib/month-options";
+import {
+  fetchEffectiveOpeningBalance,
+  getPreviousMonth,
+} from "@/lib/opening-balance";
 import { TurnstileBox, turnstileEnabled } from "@/lib/turnstile";
 import AnalyticsDashboardExport from "./analytics-dashboard-export";
 import MonthlySummaryExport from "./monthly-summary-export";
@@ -235,6 +239,7 @@ export default function Home() {
   const [exporting, setExporting] = useState(false);
   const [openingBalance, setOpeningBalance] = useState(0);
   const [openingBalanceInput, setOpeningBalanceInput] = useState("0");
+  const [openingBalanceIsManual, setOpeningBalanceIsManual] = useState(false);
   const [loadingOpeningBalance, setLoadingOpeningBalance] = useState(false);
   const [savingOpeningBalance, setSavingOpeningBalance] = useState(false);
   const [message, setMessage] = useState("");
@@ -340,11 +345,12 @@ export default function Home() {
     if (!supabase || !session?.user.id) return;
 
     setLoading(true);
+    setLoadingOpeningBalance(true);
     setError("");
 
     const startDate = `${month}-01`;
 
-    const [rowsResult, summaryResult] = await Promise.all([
+    const [rowsResult, summaryResult, openingResult] = await Promise.all([
       supabase
         .from("transactions")
         .select("id,user_id,tanggal,tipe,jumlah,deskripsi,kategori,created_at")
@@ -365,6 +371,7 @@ export default function Home() {
       supabase.rpc("get_monthly_transaction_summary", {
         p_month: startDate,
       }),
+      fetchEffectiveOpeningBalance(supabase, month),
     ]);
 
     if (rowsResult.error) {
@@ -400,6 +407,19 @@ export default function Home() {
       );
     }
 
+    if (openingResult.error) {
+      setOpeningBalance(0);
+      setOpeningBalanceInput("0");
+      setOpeningBalanceIsManual(false);
+      setError((current) => current || `Gagal memuat saldo awal: ${openingResult.error}`);
+    } else {
+      const { openingBalance: nextOpeningBalance, isManual } = openingResult.balance;
+      setOpeningBalance(nextOpeningBalance);
+      setOpeningBalanceInput(String(nextOpeningBalance));
+      setOpeningBalanceIsManual(isManual);
+    }
+
+    setLoadingOpeningBalance(false);
     setLoading(false);
   }, [session?.user.id, month]);
 
@@ -409,6 +429,10 @@ export default function Home() {
     } else {
       setTransactions([]);
       setSummary(null);
+      setOpeningBalance(0);
+      setOpeningBalanceInput("0");
+      setOpeningBalanceIsManual(false);
+      setLoadingOpeningBalance(false);
     }
   }, [session, loadTransactions]);
 
@@ -513,43 +537,13 @@ export default function Home() {
   const income = summary?.totalPemasukan ?? 0;
   const expense = summary?.totalPengeluaran ?? 0;
   const balance = openingBalance + income - expense;
+  const previousMonthLabel = formatMonthLabel(getPreviousMonth(month));
   const financialCondition = evaluateFinancialCondition({
     month,
     currentMonth: today().slice(0, 7),
     expense,
     limit: profile?.monthlyLimit ?? null,
   });
-
-  useEffect(() => {
-    if (!supabase || !session?.user.id) return;
-    const client = supabase;
-
-    let active = true;
-    const loadOpeningBalance = async () => {
-      setOpeningBalance(0);
-      setOpeningBalanceInput("0");
-      setLoadingOpeningBalance(true);
-      const { data, error: queryError } = await client
-        .from("monthly_balances")
-        .select("opening_balance")
-        .eq("user_id", session.user.id)
-        .eq("month", `${month}-01`)
-        .maybeSingle();
-
-      if (!active) return;
-      if (queryError) {
-        setError(`Gagal memuat saldo awal: ${queryError.message}`);
-      } else {
-        const amount = data ? Number(data.opening_balance) : 0;
-        setOpeningBalance(amount);
-        setOpeningBalanceInput(String(amount));
-      }
-      setLoadingOpeningBalance(false);
-    };
-
-    void loadOpeningBalance();
-    return () => { active = false; };
-  }, [session?.user.id, month]);
 
   async function saveOpeningBalance(value: number): Promise<boolean> {
     if (!supabase || !session?.user.id) return false;
@@ -566,6 +560,7 @@ export default function Home() {
     }
     setOpeningBalance(value);
     setOpeningBalanceInput(String(value));
+    setOpeningBalanceIsManual(true);
     return true;
   }
 
@@ -580,49 +575,54 @@ export default function Home() {
     setError("");
     setMessage("");
     const saved = await saveOpeningBalance(amount);
-    if (saved) setMessage("Saldo awal berhasil disimpan.");
+    if (saved) {
+      setMessage("Saldo awal berhasil disimpan sebagai nilai manual bulan ini.");
+    }
     setSavingOpeningBalance(false);
   }
 
-  async function handleImportPreviousClosingBalance() {
+  async function handleUseAutomaticOpeningBalance() {
     if (!supabase || !session?.user.id) return;
 
-    const [year, monthNumber] = month.split("-").map(Number);
-    const previousDate = new Date(Date.UTC(year, monthNumber - 2, 1));
-    const previousMonth = `${previousDate.getUTCFullYear()}-${String(previousDate.getUTCMonth() + 1).padStart(2, "0")}`;
-    const previousMonthStart = `${previousMonth}-01`;
+    if (
+      !window.confirm(
+        `Hapus saldo awal manual ${formatMonthLabel(month)} dan pakai saldo akhir ${previousMonthLabel}?`
+      )
+    ) {
+      return;
+    }
 
     setSavingOpeningBalance(true);
     setError("");
     setMessage("");
 
-    const [{ data: previousOpeningRow, error: openingError }, { data: previousSummary, error: summaryError }] =
-      await Promise.all([
-        supabase
-          .from("monthly_balances")
-          .select("opening_balance")
-          .eq("user_id", session.user.id)
-          .eq("month", previousMonthStart)
-          .maybeSingle(),
-        supabase.rpc("get_monthly_transaction_summary", { p_month: previousMonthStart }),
-      ]);
+    const { error: deleteError } = await supabase
+      .from("monthly_balances")
+      .delete()
+      .eq("user_id", session.user.id)
+      .eq("month", `${month}-01`);
 
-    if (openingError || summaryError) {
-      setError(`Gagal mengambil saldo akhir bulan sebelumnya: ${openingError?.message ?? summaryError?.message}`);
+    if (deleteError) {
+      setError(`Gagal memakai saldo otomatis: ${deleteError.message}`);
       setSavingOpeningBalance(false);
       return;
     }
 
-    const previousSummaryRow = Array.isArray(previousSummary) ? previousSummary[0] : null;
-    const previousOpening = previousOpeningRow ? Number(previousOpeningRow.opening_balance) : 0;
-    const previousIncome = Number(previousSummaryRow?.total_pemasukan ?? 0);
-    const previousExpense = Number(previousSummaryRow?.total_pengeluaran ?? 0);
-    const previousClosing = previousOpening + previousIncome - previousExpense;
+    const { balance: nextBalance, error: loadError } =
+      await fetchEffectiveOpeningBalance(supabase, month);
 
-    const saved = await saveOpeningBalance(previousClosing);
-    if (saved) {
-      setMessage(`Saldo akhir ${previousMonth} berhasil diambil sebagai saldo awal ${month}.`);
+    if (loadError) {
+      setError(`Gagal memuat saldo otomatis: ${loadError}`);
+      setSavingOpeningBalance(false);
+      return;
     }
+
+    setOpeningBalance(nextBalance.openingBalance);
+    setOpeningBalanceInput(String(nextBalance.openingBalance));
+    setOpeningBalanceIsManual(nextBalance.isManual);
+    setMessage(
+      `Saldo awal ${formatMonthLabel(month)} memakai saldo akhir ${previousMonthLabel}.`
+    );
     setSavingOpeningBalance(false);
   }
 
@@ -1461,11 +1461,23 @@ export default function Home() {
                 <button type="button" className="export-button" onClick={() => void handleSaveOpeningBalance()} disabled={loadingOpeningBalance || savingOpeningBalance}>
                   Simpan saldo awal
                 </button>
-                <button type="button" className="export-button" onClick={() => void handleImportPreviousClosingBalance()} disabled={loadingOpeningBalance || savingOpeningBalance}>
-                  Ambil saldo bulan lalu
+                <button
+                  type="button"
+                  className="export-button"
+                  onClick={() => void handleUseAutomaticOpeningBalance()}
+                  disabled={!openingBalanceIsManual || loadingOpeningBalance || savingOpeningBalance}
+                  title={openingBalanceIsManual ? "Hapus nilai manual dan pakai saldo akhir bulan sebelumnya" : "Saldo awal sudah otomatis"}
+                >
+                  Pakai otomatis
                 </button>
               </div>
-              <small>{loadingOpeningBalance ? "Memuat saldo awal…" : "Bisa diisi manual atau ambil saldo akhir bulan lalu."}</small>
+              <small>
+                {loadingOpeningBalance
+                  ? "Memuat saldo awal…"
+                  : openingBalanceIsManual
+                    ? `Disimpan manual untuk bulan ini. Tekan Pakai otomatis untuk memakai saldo akhir ${previousMonthLabel}.`
+                    : `Otomatis dari saldo akhir ${previousMonthLabel}. Bisa diubah manual lalu disimpan.`}
+              </small>
             </article>
 
             <article className="summary-card">

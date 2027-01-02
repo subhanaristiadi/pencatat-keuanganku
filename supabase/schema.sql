@@ -601,6 +601,69 @@ revoke all on function public.get_monthly_transaction_summary(date) from public;
 revoke all on function public.get_monthly_transaction_summary(date) from anon;
 grant execute on function public.get_monthly_transaction_summary(date) to authenticated;
 
+-- Saldo awal efektif untuk satu bulan:
+-- - baris monthly_balances pada bulan tersebut dianggap override manual;
+-- - jika tidak ada, hitung dari saldo awal tersimpan terakhir sebelum bulan itu
+--   ditambah seluruh transaksi sejak bulan tersebut sampai akhir bulan sebelumnya
+--   (saldo akhir bulan sebelumnya);
+-- - jika belum ada saldo awal tersimpan, mulai dari 0 dan jumlahkan seluruh
+--   transaksi sebelum bulan itu.
+-- SECURITY INVOKER mempertahankan RLS milik pemanggil.
+create or replace function public.get_effective_opening_balance(p_month date)
+returns table (
+  opening_balance numeric,
+  is_manual boolean
+)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with target as (
+    select date_trunc('month', p_month)::date as month
+  ),
+  manual as (
+    select b.opening_balance
+    from public.monthly_balances as b
+    join target as t on b.month = t.month
+    where b.user_id = (select auth.uid())
+  ),
+  anchor as (
+    select b.month, b.opening_balance
+    from public.monthly_balances as b
+    join target as t on b.month < t.month
+    where b.user_id = (select auth.uid())
+    order by b.month desc
+    limit 1
+  ),
+  bounds as (
+    select coalesce((select a.month from anchor as a), '-infinity'::date) as start_month
+  ),
+  net as (
+    select coalesce(
+      sum(case when tx.tipe = 'pemasukan' then tx.jumlah else -tx.jumlah end),
+      0
+    ) as amount
+    from public.transactions as tx
+    join target as t on true
+    join bounds as bd on true
+    where tx.user_id = (select auth.uid())
+      and tx.tanggal < t.month
+      and tx.tanggal >= bd.start_month
+  )
+  select
+    case
+      when exists (select 1 from manual) then (select m.opening_balance from manual as m)
+      else coalesce((select a.opening_balance from anchor as a), 0)
+        + (select n.amount from net as n)
+    end as opening_balance,
+    exists (select 1 from manual) as is_manual;
+$$;
+
+revoke all on function public.get_effective_opening_balance(date) from public;
+revoke all on function public.get_effective_opening_balance(date) from anon;
+grant execute on function public.get_effective_opening_balance(date) to authenticated;
+
 -- Jangan menonaktifkan RLS dan jangan menaruh service_role key di frontend.
 
 -- ============================================================================

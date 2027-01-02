@@ -12,7 +12,7 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Reset kata sandi melalui tautan aman yang dikirim ke email pengguna.
 - Tambah transaksi pemasukan atau pengeluaran.
 - Kategori transaksi dapat dipersonalisasi per pengguna untuk **pengeluaran** (default: `Makanan`, `Transport`, `Belanja`, `Tagihan`, `Lainnya`) dan **pemasukan** (default: `Gaji`, `Lainnya`). Kategori dapat ditambah, diganti nama (transaksi lama ikut diperbarui), dan dihapus (transaksi dipindahkan ke kategori lain; minimal satu kategori per tipe). Tombol **Kelola** di samping label Kategori pada form transaksi membuka bagian kategori di halaman profil.
-- Saldo awal bulanan yang dapat diisi manual atau diambil dari saldo akhir bulan sebelumnya.
+- Saldo awal bulanan otomatis memakai saldo akhir bulan sebelumnya. Nilai manual per bulan dapat disimpan sebagai pengecualian dan dikembalikan ke mode otomatis.
 - Saldo akhir bulanan dihitung dari saldo awal + pemasukan - pengeluaran.
 - Riwayat transaksi dengan filter tipe, dibagi 10 transaksi per halaman, pengeditan tipe/tanggal/jumlah/deskripsi/kategori, serta penghapusan transaksi.
 - Edit transaksi disimpan langsung ke `public.transactions` melalui operasi Supabase `UPDATE`; setelah berhasil, riwayat dan ringkasan bulanan dimuat ulang.
@@ -81,10 +81,10 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 
 1. Import repository ini ke Vercel.
 2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, variabel Telegram, `CRON_SECRET`, dan `NEXT_PUBLIC_TURNSTILE_SITE_KEY` pada Environment Variables Vercel untuk environment yang digunakan (Production, dan Preview bila dipakai). `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`. Aktifkan Turnstile di Supabase Settings → Authentication → Bot and Abuse Protection dengan secret key Cloudflare Turnstile.
-3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.categories` beserta RPC kategori, tabel `public.telegram_reminder_deliveries`, dan fungsi `public.telegram_claim_reminder` tersedia. Tanpa migrasi ini perubahan kategori tidak dapat disimpan (dashboard sementara memakai kategori default) dan endpoint pengingat akan mengembalikan error saat dijalankan.
+3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.categories` beserta RPC kategori, tabel `public.telegram_reminder_deliveries`, fungsi `public.telegram_claim_reminder`, dan fungsi saldo awal `public.get_effective_opening_balance` tersedia. Tanpa migrasi ini perubahan kategori tidak dapat disimpan (dashboard sementara memakai kategori default) dan endpoint pengingat akan mengembalikan error saat dijalankan.
 4. Deploy. Setelah perubahan environment variables, lakukan redeploy.
 5. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
-6. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, kelola kategori pengeluaran/pemasukan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tipe pemasukan/pengeluaran, tanggal, jumlah, deskripsi, kategori), tombol **Kelola** pada form transaksi, refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), pengingat harian Telegram, serta akses dari perangkat/browser lain.
+6. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, kelola kategori pengeluaran/pemasukan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tipe pemasukan/pengeluaran, tanggal, jumlah, deskripsi, kategori), tombol **Kelola** pada form transaksi, refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal otomatis dari saldo akhir bulan sebelumnya, override saldo awal manual, tombol **Pakai otomatis**, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), pengingat harian Telegram, serta akses dari perangkat/browser lain.
 
 ## Pengingat harian Telegram
 
@@ -135,7 +135,7 @@ Tabel `public.transactions` memiliki kolom:
 
 Database menerapkan constraint untuk tipe, jumlah, dan deskripsi. Batasan daftar tetap pada kolom `kategori` dilepas agar kategori buatan pengguna dapat disimpan. RLS membatasi operasi berdasarkan `auth.uid() = user_id`.
 
-Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Saldo akhir tidak disimpan terpisah; nilainya dihitung sebagai saldo awal + total pemasukan - total pengeluaran. Kedua tabel menggunakan Row Level Security.
+Tabel `public.monthly_balances` menyimpan override saldo awal manual per pengguna dan bulan. Bila bulan yang dipilih belum memiliki baris di tabel itu, RPC `public.get_effective_opening_balance(date)` menghitung saldo awal dari saldo awal tersimpan terakhir ditambah seluruh pemasukan dikurangi pengeluaran sampai akhir bulan sebelumnya. Baris yang sudah tersimpan tetap dianggap override manual; bulan tanpa baris otomatis mengikuti saldo akhir bulan sebelumnya. Saldo akhir tidak disimpan terpisah; nilainya dihitung sebagai saldo awal + total pemasukan - total pengeluaran. Tabel dan RPC menggunakan Row Level Security.
 
 Tabel `public.profiles` menyimpan data profil per pengguna:
 

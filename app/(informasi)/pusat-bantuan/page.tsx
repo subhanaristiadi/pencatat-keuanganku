@@ -366,23 +366,25 @@ export default function HelpCenterPage() {
 
           <FaqItem question="Bagaimana cara mengisi saldo awal?">
             <p>
-              Ketik nominal pada kolom <strong>Saldo awal</strong> di kartu
-              ringkasan, lalu pilih <strong>Simpan saldo awal</strong>. Saldo
-              awal disimpan secara terpisah untuk setiap pengguna dan setiap
-              bulan.
+              Secara default, saldo awal setiap bulan diambil otomatis dari
+              saldo akhir bulan sebelumnya. Saldo akhir dihitung dari saldo awal
+              ditambah pemasukan dikurangi pengeluaran bulan tersebut.
+            </p>
+            <p>
+              Jika perlu, ketik nominal lain pada kolom{" "}
+              <strong>Saldo awal</strong> lalu pilih{" "}
+              <strong>Simpan saldo awal</strong>. Nilai tersebut menjadi
+              pengecualian manual untuk bulan itu dan tidak mengubah bulan
+              lain.
             </p>
           </FaqItem>
 
-          <FaqItem question="Apa fungsi tombol Ambil saldo bulan lalu?">
+          <FaqItem question="Bagaimana cara kembali ke saldo awal otomatis?">
             <p>
-              Tombol <strong>Ambil saldo bulan lalu</strong> menghitung saldo
-              akhir bulan sebelumnya, yaitu saldo awal ditambah pemasukan
-              dikurangi pengeluaran bulan tersebut. Nilainya kemudian disimpan
-              sebagai saldo awal bulan yang sedang dipilih.
-            </p>
-            <p>
-              Periksa kembali data bulan sebelumnya sebelum menggunakan tombol
-              ini karena nilainya akan menggantikan saldo awal bulan berjalan.
+              Pilih bulan yang masih memakai saldo awal manual, lalu tekan{" "}
+              <strong>Pakai otomatis</strong>. Nilai manual bulan itu dihapus
+              dan saldo awal dihitung kembali dari saldo akhir bulan
+              sebelumnya.
             </p>
           </FaqItem>
 

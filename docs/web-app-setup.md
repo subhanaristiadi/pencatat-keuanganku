@@ -7,7 +7,7 @@
 3. Pastikan tabel `public.transactions`, `public.monthly_balances`, `public.profiles`, dan `public.categories` muncul di Table Editor dan RLS aktif.
 4. Ambil Project URL dan publishable key dari pengaturan API project. Untuk project lama, anon key dapat digunakan.
 5. Jangan pernah menggunakan `service_role` key pada aplikasi browser. Key ini hanya boleh dipakai di server (login username dan fitur Telegram).
-6. Pada project yang sudah berjalan, jalankan ulang seluruh `supabase/schema.sql`. Skrip bersifat idempoten dan akan membuat `public.profiles` dan `public.categories`, mengisi profil serta kategori default untuk pengguna lama, melepas constraint daftar kategori tetap pada `public.transactions`, memasang trigger dan RPC baru, serta memberi role `service_role` hak `SELECT` pada `public.profiles` untuk login username. Pastikan constraint `transactions_kategori_check` terlepas; bila nama constraint di project berbeda, drop manual sebelum menguji kategori kustom.
+6. Pada project yang sudah berjalan, jalankan ulang seluruh `supabase/schema.sql`. Skrip bersifat idempoten dan akan membuat `public.profiles` dan `public.categories`, mengisi profil serta kategori default untuk pengguna lama, melepas constraint daftar kategori tetap pada `public.transactions`, memasang trigger dan RPC baru (termasuk `get_effective_opening_balance` untuk saldo awal otomatis), serta memberi role `service_role` hak `SELECT` pada `public.profiles` untuk login username. Pastikan constraint `transactions_kategori_check` terlepas; bila nama constraint di project berbeda, drop manual sebelum menguji kategori kustom.
 
 ### Authentication
 
@@ -153,10 +153,12 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Ringkasan bulanan menjumlahkan pemasukan dan pengeluaran dengan benar, termasuk saat jumlah transaksi lebih dari 500.
 - [ ] RPC `get_monthly_transaction_summary` berhasil dipanggil oleh akun authenticated dan tidak mengembalikan transaksi akun lain.
 - [ ] Mengubah bulan memperbarui ringkasan, riwayat, dan saldo awal bulan tersebut.
-- [ ] Saldo awal dapat diisi manual dan disimpan, lalu tetap tersedia setelah refresh/login ulang.
-- [ ] Tombol ambil saldo bulan lalu menghitung saldo akhir bulan sebelumnya (saldo awal + pemasukan - pengeluaran) dan menyimpannya sebagai saldo awal bulan aktif.
+- [ ] Bulan tanpa baris `monthly_balances` memakai saldo akhir bulan sebelumnya (saldo awal bulan sebelumnya + pemasukan - pengeluaran), termasuk bulan tanpa transaksi.
+- [ ] Saldo awal dapat diisi manual dan disimpan sebagai override, lalu tetap tersedia setelah refresh/login ulang.
+- [ ] Tombol **Pakai otomatis** menghapus override manual bulan aktif dan memakai kembali saldo akhir bulan sebelumnya.
+- [ ] Menambah, mengedit, atau menghapus transaksi bulan sebelumnya memperbarui saldo awal bulan berikutnya yang masih otomatis (belum punya override manual).
 - [ ] Saldo akhir sama dengan saldo awal + total pemasukan - total pengeluaran.
-- [ ] Bulan pertama tanpa saldo awal tersimpan menggunakan saldo awal Rp0 sampai pengguna mengisinya.
+- [ ] Bulan pertama tanpa saldo awal tersimpan dan tanpa transaksi sebelumnya menggunakan saldo awal Rp0.
 - [ ] Saldo awal dan saldo akhir tercantum pada ekspor Excel (`.xlsx`).
 - [ ] Tombol **Dashboard Analitik** tampil di samping **Laporan Bulanan** dan membuka tab baru untuk bulan yang sedang dipilih.
 - [ ] Dashboard menampilkan KPI, grafik arus kas harian, komposisi kategori pemasukan/pengeluaran, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi (pencarian/filter), dan ringkasan harian.
@@ -194,8 +196,9 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 ## Catatan implementasi
 
 - Riwayat menampilkan maksimal 500 transaksi terbaru untuk bulan yang dipilih. Total pemasukan, pengeluaran, dan jumlah transaksi dihitung melalui RPC `get_monthly_transaction_summary(date)` di PostgreSQL, sehingga total bulanan tidak dibatasi jumlah baris yang ditampilkan. Fungsi memakai `SECURITY INVOKER` dan tetap mengikuti RLS. Jalankan ulang seluruh `supabase/schema.sql` pada project yang sudah memiliki skema lama agar fungsi RPC tersedia.
-- Tabel `monthly_balances` menyimpan `opening_balance` per `user_id` dan bulan (tanggal hari pertama bulan). Terapkan perubahan `supabase/schema.sql` pada project Supabase yang sudah ada sebelum menguji fitur saldo.
-- Saldo akhir dihitung di aplikasi dari saldo awal + total pemasukan - total pengeluaran; tidak disimpan sebagai angka terpisah. Tombol ambil bulan sebelumnya menghitung saldo akhir bulan kalender sebelumnya lalu menyimpannya sebagai saldo awal bulan aktif.
+- Tabel `monthly_balances` menyimpan override `opening_balance` manual per `user_id` dan bulan (tanggal hari pertama bulan). Terapkan perubahan `supabase/schema.sql` pada project Supabase yang sudah ada sebelum menguji fitur saldo.
+- Saldo awal efektif dihitung RPC `get_effective_opening_balance(date)` (`SECURITY INVOKER`, mengikuti RLS). Jika bulan yang dipilih punya baris `monthly_balances`, nilai itu yang dipakai sebagai override manual. Jika belum ada, saldo awal dihitung dari baris `monthly_balances` terakhir sebelum bulan itu (atau 0 bila belum ada) ditambah seluruh pemasukan dikurangi pengeluaran sejak bulan acuan sampai akhir bulan sebelumnya. Dengan begitu bulan tanpa transaksi tetap membawa saldo, dan perubahan transaksi bulan sebelumnya ikut memperbarui bulan berikutnya yang masih otomatis. Baris lama yang sudah tersimpan, termasuk bernilai 0, tetap dianggap override manual dan tidak dihapus oleh perubahan skema.
+- Saldo akhir dihitung di aplikasi dari saldo awal + total pemasukan - total pengeluaran; tidak disimpan sebagai angka terpisah. Tombol **Pakai otomatis** menghapus baris `monthly_balances` bulan aktif lalu memuat kembali saldo awal efektif dari RPC.
 - Dashboard analitik dibuat sepenuhnya di browser: transaksi bulan aktif diambil dengan query berpaginasi yang sama seperti ekspor Excel (tetap terikat RLS), lalu dihitung oleh `lib/analytics-dashboard.ts` dan disuntikkan ke `public/analytics-dashboard-template.html`. Tidak ada route API, perubahan skema, atau layanan tambahan. Template publik tidak menyimpan data nyata; data hanya ada di salinan HTML yang dibuka di tab baru.
 - Tanggal ditampilkan menggunakan tanggal kalender dari database; aplikasi belum memiliki dukungan multi-currency.
 - Input jumlah saat ini berupa bilangan bulat rupiah di UI, walaupun kolom database mendukung dua angka desimal.
