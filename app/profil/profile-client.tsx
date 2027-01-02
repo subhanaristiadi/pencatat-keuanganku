@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Session } from "@supabase/supabase-js";
@@ -13,12 +13,24 @@ import {
   Gauge,
   KeyRound,
   Mail,
+  Pencil,
+  Plus,
+  Tags,
   Trash2,
+  X,
 } from "lucide-react";
 import BrandMark from "../brand-mark";
 import SiteFooter from "../site-footer";
 import ThemeToggle from "../theme-toggle";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  CATEGORY_NAME_MAX_LENGTH,
+  categoriesForType,
+  describeCategoryError,
+  fetchCategories,
+  validateCategoryName,
+  type Category,
+} from "@/lib/categories";
 import {
   getUsernameCooldown,
   parseMonthlyLimitInput,
@@ -32,7 +44,7 @@ import {
 } from "@/lib/profile-data";
 import { buildDeleteAccountRequest } from "@/lib/account-deletion";
 import { formatRupiah } from "@/lib/currency";
-import type { Profile } from "@/lib/types";
+import type { Profile, TransactionType } from "@/lib/types";
 
 function formatDateTime(value: Date): string {
   return value.toLocaleString("id-ID", {
@@ -71,6 +83,429 @@ function describeUsernameUpdateError(error: {
   return `Gagal menyimpan username: ${error.message}`;
 }
 
+function CategoryPanel({
+  tipe,
+  title,
+  description,
+  categories,
+  loading,
+  userId,
+  onRefresh,
+}: {
+  tipe: TransactionType;
+  title: string;
+  description: string;
+  categories: Category[];
+  loading: boolean;
+  userId: string;
+  onRefresh: () => Promise<void>;
+}) {
+  const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteState, setDeleteState] = useState<{
+    categoryId: string;
+    categoryName: string;
+    usedCount: number;
+    targetId: string;
+  } | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function handleAdd(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!supabase) return;
+
+    const validation = validateCategoryName(
+      newName,
+      categories.map((category) => category.name)
+    );
+
+    if (!validation.valid) {
+      setError(validation.message);
+      setSuccess("");
+      return;
+    }
+
+    setAdding(true);
+    setError("");
+    setSuccess("");
+
+    const { error: rpcError } = await supabase.rpc("create_category", {
+      p_tipe: tipe,
+      p_name: validation.name,
+    });
+
+    if (rpcError) {
+      setError(describeCategoryError(rpcError));
+    } else {
+      setNewName("");
+      setSuccess(`Kategori "${validation.name}" ditambahkan.`);
+      await onRefresh();
+    }
+
+    setAdding(false);
+  }
+
+  function startEditing(category: Category) {
+    setEditingId(category.id);
+    setEditName(category.name);
+    setDeleteState(null);
+    setError("");
+    setSuccess("");
+  }
+
+  function cancelEditing() {
+    if (savingId !== null) return;
+    setEditingId(null);
+    setEditName("");
+  }
+
+  async function handleRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!supabase || !editingId) return;
+
+    const category = categories.find((item) => item.id === editingId);
+    if (!category) return;
+
+    const validation = validateCategoryName(
+      editName,
+      categories
+        .filter((item) => item.id !== editingId)
+        .map((item) => item.name)
+    );
+
+    if (!validation.valid) {
+      setError(validation.message);
+      setSuccess("");
+      return;
+    }
+
+    if (validation.name === category.name) {
+      setEditingId(null);
+      setEditName("");
+      return;
+    }
+
+    setSavingId(editingId);
+    setError("");
+    setSuccess("");
+
+    const { error: rpcError } = await supabase.rpc("rename_category", {
+      p_category_id: editingId,
+      p_name: validation.name,
+    });
+
+    if (rpcError) {
+      setError(describeCategoryError(rpcError));
+    } else {
+      setEditingId(null);
+      setEditName("");
+      setSuccess(
+        `Kategori "${category.name}" diubah menjadi "${validation.name}". Transaksi lama ikut diperbarui.`
+      );
+      await onRefresh();
+    }
+
+    setSavingId(null);
+  }
+
+  async function performDelete(category: Category, reassignTo: string | null) {
+    if (!supabase) return;
+
+    setDeletingId(category.id);
+    setError("");
+    setSuccess("");
+
+    const { error: rpcError } = await supabase.rpc("delete_category", {
+      p_category_id: category.id,
+      p_reassign_to: reassignTo,
+    });
+
+    if (rpcError) {
+      setError(describeCategoryError(rpcError));
+      setDeletingId(null);
+      return;
+    }
+
+    setDeleteState(null);
+    setSuccess(
+      reassignTo
+        ? `Kategori "${category.name}" dihapus dan transaksinya dipindahkan.`
+        : `Kategori "${category.name}" dihapus.`
+    );
+    await onRefresh();
+    setDeletingId(null);
+  }
+
+  async function handleDeleteClick(category: Category) {
+    if (!supabase || categories.length <= 1) return;
+
+    setDeletingId(category.id);
+    setEditingId(null);
+    setDeleteState(null);
+    setError("");
+    setSuccess("");
+
+    const { count, error: countError } = await supabase
+      .from("transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("tipe", tipe)
+      .eq("kategori", category.name);
+
+    if (countError) {
+      setError(`Gagal memeriksa pemakaian kategori: ${countError.message}`);
+      setDeletingId(null);
+      return;
+    }
+
+    if (!count) {
+      if (window.confirm(`Hapus kategori "${category.name}"?`)) {
+        await performDelete(category, null);
+      } else {
+        setDeletingId(null);
+      }
+      return;
+    }
+
+    const fallbackTarget = categories.find((item) => item.id !== category.id);
+    setDeleteState({
+      categoryId: category.id,
+      categoryName: category.name,
+      usedCount: count,
+      targetId: fallbackTarget?.id ?? "",
+    });
+    setDeletingId(null);
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteState || deletingId !== null) return;
+
+    const category = categories.find(
+      (item) => item.id === deleteState.categoryId
+    );
+    if (!category || !deleteState.targetId) return;
+
+    await performDelete(category, deleteState.targetId);
+  }
+
+  const targetOptions = deleteState
+    ? categories.filter((category) => category.id !== deleteState.categoryId)
+    : [];
+
+  return (
+    <article
+      className="panel profile-card category-card"
+      id={`kategori-${tipe}`}
+      aria-label={title}
+    >
+      <div className="panel-heading">
+        <div>
+          <h2>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <span className="heading-icon" aria-hidden="true">
+          <Tags size={19} />
+        </span>
+      </div>
+
+      <p className="profile-note">
+        Mengganti nama kategori ikut memperbarui transaksi lama dengan tipe
+        yang sama. Kategori yang masih dipakai harus memindahkan transaksinya
+        sebelum dihapus.
+      </p>
+
+      {loading ? (
+        <div className="center-state category-loading">
+          <span className="spinner" /> Memuat kategori…
+        </div>
+      ) : (
+        <>
+          <ul className="category-list">
+            {categories.map((category) => {
+              const isEditing = editingId === category.id;
+              const isSaving = savingId === category.id;
+              const isDeleting = deletingId === category.id;
+              const isLast = categories.length <= 1;
+
+              return (
+                <li className="category-item" key={category.id}>
+                  {isEditing ? (
+                    <form
+                      className="category-edit-form"
+                      onSubmit={handleRename}
+                    >
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                        maxLength={CATEGORY_NAME_MAX_LENGTH}
+                        aria-label={`Nama baru untuk ${category.name}`}
+                        autoFocus
+                        disabled={isSaving}
+                      />
+                      <button
+                        type="submit"
+                        className="category-action-button save"
+                        disabled={isSaving}
+                        aria-label="Simpan nama kategori"
+                        title="Simpan"
+                      >
+                        {isSaving ? (
+                          <span className="spinner" />
+                        ) : (
+                          <Check size={15} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="category-action-button"
+                        onClick={cancelEditing}
+                        disabled={isSaving}
+                        aria-label="Batal ubah nama"
+                        title="Batal"
+                      >
+                        <X size={15} />
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="category-name">{category.name}</span>
+                      <span className="category-item-actions">
+                        <button
+                          type="button"
+                          className="category-action-button"
+                          onClick={() => startEditing(category)}
+                          disabled={
+                            savingId !== null || deletingId !== null || adding
+                          }
+                          aria-label={`Ubah nama ${category.name}`}
+                          title="Ubah nama"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="category-action-button danger"
+                          onClick={() => void handleDeleteClick(category)}
+                          disabled={
+                            isLast ||
+                            deletingId !== null ||
+                            savingId !== null ||
+                            adding
+                          }
+                          aria-label={`Hapus ${category.name}`}
+                          title={
+                            isLast
+                              ? "Minimal harus ada satu kategori"
+                              : "Hapus kategori"
+                          }
+                        >
+                          {isDeleting ? (
+                            <span className="spinner" />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {deleteState && (
+            <div
+              className="category-delete-box"
+              role="group"
+              aria-label={`Konfirmasi hapus kategori ${deleteState.categoryName}`}
+            >
+              <p>
+                <strong>{deleteState.usedCount} transaksi</strong> memakai
+                kategori <strong>{deleteState.categoryName}</strong>. Pindahkan
+                transaksinya ke:
+              </p>
+              <div className="category-delete-controls">
+                <select
+                  value={deleteState.targetId}
+                  onChange={(event) =>
+                    setDeleteState({
+                      ...deleteState,
+                      targetId: event.target.value,
+                    })
+                  }
+                  disabled={deletingId !== null}
+                  aria-label="Kategori tujuan"
+                >
+                  {targetOptions.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="export-button profile-danger-button"
+                  onClick={() => void handleConfirmDelete()}
+                  disabled={deletingId !== null || !deleteState.targetId}
+                >
+                  {deletingId !== null ? "Memproses…" : "Pindahkan & hapus"}
+                </button>
+                <button
+                  type="button"
+                  className="export-button"
+                  onClick={() => setDeleteState(null)}
+                  disabled={deletingId !== null}
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form className="category-add-form" onSubmit={handleAdd}>
+            <input
+              type="text"
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              maxLength={CATEGORY_NAME_MAX_LENGTH}
+              placeholder="Tambah kategori baru"
+              aria-label={`Nama kategori ${tipe} baru`}
+              disabled={adding}
+            />
+            <button
+              type="submit"
+              className="export-button"
+              disabled={adding || deletingId !== null || savingId !== null}
+            >
+              <Plus size={15} aria-hidden="true" />
+              {adding ? "Menambah…" : "Tambah"}
+            </button>
+          </form>
+
+          {error && (
+            <p className="notice error" role="alert">
+              {error}
+            </p>
+          )}
+          {success && (
+            <p className="notice success" role="status">
+              {success}
+            </p>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
 export default function ProfileClient() {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
@@ -90,6 +525,11 @@ export default function ProfileClient() {
   const [limitError, setLimitError] = useState("");
   const [limitSuccess, setLimitSuccess] = useState("");
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
+  const [hashTarget, setHashTarget] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -166,6 +606,83 @@ export default function ProfileClient() {
       active = false;
     };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setCategories([]);
+      setCategoriesLoading(false);
+      return;
+    }
+
+    const client = supabase;
+    const userId = session.user.id;
+    let active = true;
+
+    setCategoriesLoading(true);
+
+    fetchCategories(client, userId).then(({ categories: nextCategories, error }) => {
+      if (!active) return;
+
+      if (error) {
+        setCategories([]);
+        setCategoriesError(`Gagal memuat kategori: ${error}`);
+      } else {
+        setCategories(nextCategories);
+        setCategoriesError("");
+      }
+
+      setCategoriesLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+
+  const refreshCategories = useCallback(async () => {
+    if (!supabase || !session?.user.id) return;
+
+    const { categories: nextCategories, error } = await fetchCategories(
+      supabase,
+      session.user.id
+    );
+
+    if (error) {
+      setCategoriesError(`Gagal memuat kategori: ${error}`);
+      return;
+    }
+
+    setCategories(nextCategories);
+    setCategoriesError("");
+  }, [session?.user.id]);
+
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (hash === "kategori-pengeluaran" || hash === "kategori-pemasukan") {
+      setHashTarget(hash);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hashTarget || !authReady || !session) return;
+    if (profileLoading || categoriesLoading) return;
+    if (profileError || !profile || categoriesError) return;
+
+    const target = document.getElementById(hashTarget);
+    if (!target) return;
+
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    setHashTarget(null);
+  }, [
+    hashTarget,
+    authReady,
+    session,
+    profileLoading,
+    categoriesLoading,
+    profileError,
+    profile,
+    categoriesError,
+  ]);
 
   const email = session?.user.email ?? "";
   const cooldown = getUsernameCooldown(profile?.usernameChangedAt ?? null);
@@ -421,8 +938,8 @@ export default function ProfileClient() {
           <p className="eyebrow">PENGATURAN AKUN</p>
           <h1>Profil</h1>
           <p>
-            Kelola username, limit pengeluaran bulanan, dan permintaan hapus
-            akun.
+            Kelola username, limit pengeluaran bulanan, kategori transaksi, dan
+            permintaan hapus akun.
           </p>
         </div>
         <span className="profile-email" title={email}>
@@ -618,6 +1135,42 @@ export default function ProfileClient() {
               </div>
             </form>
           </article>
+
+          {categoriesError ? (
+            <section
+              className="panel profile-error-panel profile-categories-error"
+              aria-label="Kategori transaksi"
+            >
+              <p className="notice error" role="alert">
+                {categoriesError}
+              </p>
+              <p className="profile-note">
+                Kembali ke <Link href="/">dashboard</Link> atau jalankan ulang{" "}
+                <code>supabase/schema.sql</code> di Supabase SQL Editor.
+              </p>
+            </section>
+          ) : (
+            <>
+              <CategoryPanel
+                tipe="pengeluaran"
+                title="Kategori pengeluaran"
+                description="Dipakai pada pilihan kategori transaksi pengeluaran."
+                categories={categoriesForType(categories, "pengeluaran")}
+                loading={categoriesLoading}
+                userId={session.user.id}
+                onRefresh={refreshCategories}
+              />
+              <CategoryPanel
+                tipe="pemasukan"
+                title="Kategori pemasukan"
+                description="Dipakai pada pilihan kategori transaksi pemasukan."
+                categories={categoriesForType(categories, "pemasukan")}
+                loading={categoriesLoading}
+                userId={session.user.id}
+                onRefresh={refreshCategories}
+              />
+            </>
+          )}
 
           <article className="panel profile-card profile-danger-card">
             <div className="panel-heading">

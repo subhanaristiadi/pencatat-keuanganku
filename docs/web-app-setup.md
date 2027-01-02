@@ -4,10 +4,10 @@
 
 1. Buat project Supabase.
 2. Jalankan seluruh SQL pada `supabase/schema.sql` di SQL Editor.
-3. Pastikan tabel `public.transactions`, `public.monthly_balances`, dan `public.profiles` muncul di Table Editor dan RLS aktif.
+3. Pastikan tabel `public.transactions`, `public.monthly_balances`, `public.profiles`, dan `public.categories` muncul di Table Editor dan RLS aktif.
 4. Ambil Project URL dan publishable key dari pengaturan API project. Untuk project lama, anon key dapat digunakan.
 5. Jangan pernah menggunakan `service_role` key pada aplikasi browser. Key ini hanya boleh dipakai di server (login username dan fitur Telegram).
-6. Pada project yang sudah berjalan, jalankan ulang seluruh `supabase/schema.sql`. Skrip bersifat idempoten dan akan membuat `public.profiles`, mengisi profil kosong untuk pengguna lama, memasang trigger dan RPC baru, serta memberi role `service_role` hak `SELECT` pada `public.profiles` untuk login username.
+6. Pada project yang sudah berjalan, jalankan ulang seluruh `supabase/schema.sql`. Skrip bersifat idempoten dan akan membuat `public.profiles` dan `public.categories`, mengisi profil serta kategori default untuk pengguna lama, melepas constraint daftar kategori tetap pada `public.transactions`, memasang trigger dan RPC baru, serta memberi role `service_role` hak `SELECT` pada `public.profiles` untuk login username. Pastikan constraint `transactions_kategori_check` terlepas; bila nama constraint di project berbeda, drop manual sebelum menguji kategori kustom.
 
 ### Authentication
 
@@ -58,15 +58,19 @@ Supabase Auth hanya menerima email saat login. Aplikasi menangani dua bentuk inp
 
 Pesan kredensial salah dibuat generik agar tidak membedakan username terdaftar dan tidak terdaftar. Jika `SUPABASE_SERVICE_ROLE_KEY` belum diatur, route mengembalikan status 503 dan login email tetap berjalan. Reset kata sandi tetap memakai email.
 
-### Profil, username, dan limit bulanan
+### Profil, username, limit bulanan, dan kategori
 
 `supabase/schema.sql` menambahkan:
 
 - Tabel `public.profiles` dengan RLS select/update untuk pemilik profil. Role `authenticated` hanya diberi hak `UPDATE` pada kolom `username` dan `monthly_limit`; `username_changed_at` diisi trigger.
-- Trigger `on_auth_user_created_profile` pada `auth.users` yang membaca `raw_user_meta_data ->> 'username'`, menolak pendaftaran tanpa username (`username_required`), dan membuat baris profil.
+- Trigger `on_auth_user_created_profile` pada `auth.users` yang membaca `raw_user_meta_data ->> 'username'`, menolak pendaftaran tanpa username (`username_required`), serta membuat baris profil dan kategori default pengeluaran (`Makanan`, `Transport`, `Belanja`, `Tagihan`, `Lainnya`) dan pemasukan (`Gaji`, `Lainnya`).
 - Trigger `profiles_before_update` yang menormalkan username, menegakkan aturan format/nama cadangan lewat check constraint, serta menolak perubahan username bila perubahan terakhir belum lewat 7 hari (`username_cooldown`).
 - RPC `is_username_available(p_username text)` yang dapat dipanggil `anon` dan `authenticated` untuk cek ketersediaan username tanpa membuka isi tabel profil.
 - Backfill profil untuk pengguna lama dengan `username = NULL`. Pengguna tersebut dapat mengatur username dari halaman `/profil`.
+- Tabel `public.categories` dengan RLS select untuk pemilik kategori. Nama unik per pengguna per tipe tanpa membedakan huruf besar/kecil; `system_key` disiapkan untuk pemetaan integrasi berikutnya.
+- RPC `create_category`, `rename_category`, dan `delete_category` untuk mengelola kategori. Rename memperbarui transaksi pengguna dengan tipe yang sama; delete memindahkan transaksi ke kategori tujuan pada tipe yang sama dan menolak penghapusan kategori terakhir.
+- Backfill kategori default untuk pengguna lama yang belum memiliki kategori pada tiap tipe. Kategori default tidak ditambahkan kembali setelah diubah atau dihapus.
+- Integrasi Telegram masih memakai daftar kategori tetap; transaksi lama dengan nama kategori yang sudah diubah/dihapus tetap tampil dan dapat diedit karena nilai kategori lama ikut ditampilkan pada pilihan edit.
 
 Catatan operasional:
 
@@ -126,6 +130,13 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Limit pengeluaran bulanan dapat disimpan, diubah, dan dihapus; nilai tersimpan setelah refresh/login ulang.
 - [ ] Dashboard menampilkan kartu **Kondisi Keuangan** dengan status yang benar: Belum diatur (limit kosong), Belum berjalan (bulan depan), Aman (di bawah 80%), Waspada (80%–100%, termasuk tepat 80% dan 100%), Tidak aman (di atas 100%).
 - [ ] Mengubah bulan di dashboard memperbarui Kondisi Keuangan sesuai pengeluaran bulan tersebut.
+- [ ] Halaman `/profil` menampilkan panel **Kategori pengeluaran** dan **Kategori pemasukan** dengan kategori default masing-masing.
+- [ ] Kategori baru dapat ditambahkan dan langsung muncul pada pilihan form transaksi sesuai tipe; nama kosong, lebih dari 30 karakter, atau duplikat (tanpa membedakan huruf besar/kecil) ditolak.
+- [ ] Mengganti nama kategori memperbarui nama pada seluruh transaksi pengguna dengan tipe yang sama setelah refresh.
+- [ ] Menghapus kategori yang masih dipakai meminta kategori tujuan, memindahkan transaksi ke kategori tujuan, lalu menghapus kategori; kategori terakhir pada suatu tipe tidak dapat dihapus.
+- [ ] Tombol **Kelola** di samping label Kategori pada form tambah dan edit membuka `/profil#kategori-pengeluaran` atau `/profil#kategori-pemasukan` sesuai tipe aktif dan menggulir ke panel yang sesuai.
+- [ ] Transaksi lama dengan nama kategori yang sudah diubah atau dihapus tetap tampil di riwayat dan pilihan kategorinya tetap tersedia saat diedit.
+- [ ] Transaksi Telegram yang memakai nama kategori lama tetap tampil dan dapat diedit di web.
 - [ ] Tombol **Request hapus akun** membuka draft email ke `subhanaris.rachman@gmail.com` dengan subjek `Permintaan Hapus Akun: username` (atau email bila username belum diatur), dan UI menyatakan akun tidak terhapus otomatis.
 - [ ] Tautan **Buka di Gmail**, tombol **Salin alamat email**, dan petunjuk pengiriman manual berfungsi.
 - [ ] Header menampilkan logo Tunas Koin dan wordmark "Pencatat Keuanganku" di desktop dan ponsel.
@@ -138,7 +149,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - [ ] Pengeluaran dapat disimpan dengan tanggal, jumlah, deskripsi, dan kategori yang valid.
 - [ ] Pemasukan dapat disimpan.
 - [ ] Jumlah nol atau negatif ditolak oleh UI dan database.
-- [ ] Tipe dan kategori di luar closed list ditolak oleh database constraint.
+- [ ] Tipe di luar `pemasukan`/`pengeluaran` ditolak oleh database constraint; kolom kategori menerima nama kategori kustom pengguna.
 - [ ] Ringkasan bulanan menjumlahkan pemasukan dan pengeluaran dengan benar, termasuk saat jumlah transaksi lebih dari 500.
 - [ ] RPC `get_monthly_transaction_summary` berhasil dipanggil oleh akun authenticated dan tidak mengembalikan transaksi akun lain.
 - [ ] Mengubah bulan memperbarui ringkasan, riwayat, dan saldo awal bulan tersebut.
@@ -196,7 +207,7 @@ Lakukan menggunakan dua akun uji yang berbeda. Jangan memakai data keuangan sens
 - Jeda ganti username 7 hari dihitung di trigger database (`USERNAME_CHANGE_COOLDOWN_DAYS` di UI). UI memakai `profiles.username_changed_at` untuk menampilkan sisa masa tunggu.
 - Permintaan hapus akun tidak memiliki route API; `lib/account-deletion.ts` menyusun tautan `mailto:` dan Gmail compose. Penghapusan akun tetap manual oleh pengelola.
 - Belum ada ekspor CSV, pencarian deskripsi, atau pengaturan anggaran per kategori/riwayat limit per bulan.
-- Form edit transaksi mengubah `tipe`, `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `id`, `user_id`, dan `created_at` tidak diubah. Saat tipe diubah menjadi pengeluaran, kategori `Gaji` otomatis diganti `Makanan` (sama seperti form tambah transaksi).
+- Form edit transaksi mengubah `tipe`, `tanggal`, `jumlah`, `deskripsi`, dan `kategori`; field `id`, `user_id`, dan `created_at` tidak diubah. Pilihan kategori mengikuti tipe transaksi dari `public.categories`; bila kategori saat ini tidak tersedia pada tipe baru, kategori pertama tipe tersebut yang dipakai (sama seperti form tambah transaksi).
 - Update transaksi dilakukan dari browser menggunakan Supabase client yang memakai sesi pengguna. Keberhasilan update bergantung pada autentikasi, privilege tabel, dan RLS `UPDATE` yang benar pada project Supabase aktif.
 - Verifikasi pengguna bahwa sinkronisasi hasil edit sudah berjalan baik di Supabase; checklist tetap perlu dijalankan kembali setelah perubahan kode atau konfigurasi.
 - Source sudah ditambahkan ke repository, tetapi build dan uji integrasi perlu dijalankan setelah clone pada environment yang memiliki Node.js dan project Supabase.

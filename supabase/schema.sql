@@ -17,6 +17,11 @@ create table if not exists public.transactions (
 create index if not exists transactions_user_date_idx
   on public.transactions (user_id, tanggal desc, created_at desc);
 
+-- Kategori kini dipersonalisasi per pengguna (lihat public.categories di bawah).
+-- Batasan daftar tetap pada kolom kategori dilepas agar kategori buatan pengguna dapat disimpan.
+alter table public.transactions
+  drop constraint if exists transactions_kategori_check;
+
 -- Saldo awal disimpan per pengguna dan per bulan.
 -- Saldo akhir dihitung oleh aplikasi: saldo awal + pemasukan - pengeluaran.
 create table if not exists public.monthly_balances (
@@ -138,6 +143,301 @@ grant select on table public.profiles to service_role;
 -- Hanya username dan limit yang dapat diubah langsung dari browser.
 grant update (username, monthly_limit) on table public.profiles to authenticated;
 
+-- ============================================================================
+-- Kategori transaksi per pengguna: pengeluaran dan pemasukan.
+-- ============================================================================
+
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tipe text not null check (tipe in ('pemasukan', 'pengeluaran')),
+  name text not null check (char_length(btrim(name)) between 1 and 30),
+  system_key text check (
+    system_key is null or system_key ~ '^[a-z][a-z0-9_]*$'
+  ),
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists categories_user_tipe_idx
+  on public.categories (user_id, tipe, sort_order, name);
+
+create unique index if not exists categories_user_tipe_name_key
+  on public.categories (user_id, tipe, lower(btrim(name)));
+
+create unique index if not exists categories_user_tipe_system_key_key
+  on public.categories (user_id, tipe, system_key)
+  where system_key is not null;
+
+-- Isi kategori default untuk tiap tipe pada pengguna lama yang belum memiliki
+-- kategori untuk tipe tersebut. Kategori yang sudah ada tidak diubah saat
+-- skrip dijalankan ulang, sehingga perubahan atau penghapusan tidak dibatalkan.
+insert into public.categories (user_id, tipe, name, system_key, sort_order)
+select p.user_id, d.tipe, d.name, d.system_key, d.sort_order
+from public.profiles as p
+cross join (
+  values
+    ('pengeluaran', 'Makanan', 'makanan', 1),
+    ('pengeluaran', 'Transport', 'transport', 2),
+    ('pengeluaran', 'Belanja', 'belanja', 3),
+    ('pengeluaran', 'Tagihan', 'tagihan', 4),
+    ('pengeluaran', 'Lainnya', 'lainnya', 5),
+    ('pemasukan', 'Gaji', 'gaji', 1),
+    ('pemasukan', 'Lainnya', 'lainnya', 2)
+) as d(tipe, name, system_key, sort_order)
+where not exists (
+  select 1
+  from public.categories as c
+  where c.user_id = p.user_id
+    and c.tipe = d.tipe
+)
+on conflict do nothing;
+
+alter table public.categories enable row level security;
+
+drop policy if exists "Users can read their own categories" on public.categories;
+create policy "Users can read their own categories"
+  on public.categories for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Perubahan data kategori hanya lewat RPC di bawah agar rename/hapus selalu
+-- memperbarui transaksi terkait dan aturan minimal satu kategori terjaga.
+revoke all on table public.categories from public, anon, authenticated;
+grant select on table public.categories to authenticated;
+grant all on table public.categories to service_role;
+
+-- Menambah kategori baru untuk pengguna yang sedang login.
+create or replace function public.create_category(
+  p_tipe text,
+  p_name text
+)
+returns table (
+  id uuid,
+  user_id uuid,
+  tipe text,
+  name text,
+  system_key text,
+  sort_order integer
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'not_authenticated' using errcode = 'P0001';
+  end if;
+
+  if p_tipe not in ('pemasukan', 'pengeluaran') then
+    raise exception 'invalid_type' using errcode = 'P0001';
+  end if;
+
+  if char_length(v_name) not between 1 and 30 or v_name ~ '[[:cntrl:]]' then
+    raise exception 'invalid_category_name' using errcode = 'P0001';
+  end if;
+
+  if exists (
+    select 1
+    from public.categories as c
+    where c.user_id = v_user_id
+      and c.tipe = p_tipe
+      and lower(btrim(c.name)) = lower(v_name)
+  ) then
+    raise exception 'category_name_taken' using errcode = 'P0001';
+  end if;
+
+  insert into public.categories as c (user_id, tipe, name, sort_order)
+  values (
+    v_user_id,
+    p_tipe,
+    v_name,
+    coalesce(
+      (
+        select max(c2.sort_order)
+        from public.categories as c2
+        where c2.user_id = v_user_id and c2.tipe = p_tipe
+      ),
+      0
+    ) + 1
+  )
+  returning c.id into v_id;
+
+  return query
+    select c.id, c.user_id, c.tipe, c.name, c.system_key, c.sort_order
+    from public.categories as c
+    where c.id = v_id;
+end;
+$$;
+
+-- Mengganti nama kategori dan memperbarui transaksi pengguna dengan tipe yang
+-- sama dari nama lama ke nama baru dalam satu transaksi database.
+create or replace function public.rename_category(
+  p_category_id uuid,
+  p_name text
+)
+returns table (
+  id uuid,
+  user_id uuid,
+  tipe text,
+  name text,
+  system_key text,
+  sort_order integer
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_category public.categories%rowtype;
+begin
+  if v_user_id is null then
+    raise exception 'not_authenticated' using errcode = 'P0001';
+  end if;
+
+  if char_length(v_name) not between 1 and 30 or v_name ~ '[[:cntrl:]]' then
+    raise exception 'invalid_category_name' using errcode = 'P0001';
+  end if;
+
+  select *
+    into v_category
+    from public.categories as c
+   where c.id = p_category_id
+     and c.user_id = v_user_id
+   for update;
+
+  if not found then
+    raise exception 'category_not_found' using errcode = 'P0001';
+  end if;
+
+  if exists (
+    select 1
+    from public.categories as c
+    where c.user_id = v_user_id
+      and c.tipe = v_category.tipe
+      and c.id <> v_category.id
+      and lower(btrim(c.name)) = lower(v_name)
+  ) then
+    raise exception 'category_name_taken' using errcode = 'P0001';
+  end if;
+
+  if v_category.name is distinct from v_name then
+    update public.categories as c
+       set name = v_name,
+           updated_at = now()
+     where c.id = v_category.id;
+
+    update public.transactions as t
+       set kategori = v_name
+     where t.user_id = v_user_id
+       and t.tipe = v_category.tipe
+       and t.kategori = v_category.name;
+  end if;
+
+  return query
+    select c.id, c.user_id, c.tipe, c.name, c.system_key, c.sort_order
+    from public.categories as c
+    where c.id = v_category.id;
+end;
+$$;
+
+-- Menghapus kategori. Jika masih dipakai transaksi, transaksi dipindahkan ke
+-- kategori tujuan pada tipe yang sama (p_reassign_to wajib diisi). Kategori
+-- terakhir pada suatu tipe tidak dapat dihapus.
+create or replace function public.delete_category(
+  p_category_id uuid,
+  p_reassign_to uuid default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_category public.categories%rowtype;
+  v_target public.categories%rowtype;
+  v_remaining integer;
+  v_in_use boolean;
+  v_moved integer := 0;
+begin
+  if v_user_id is null then
+    raise exception 'not_authenticated' using errcode = 'P0001';
+  end if;
+
+  select *
+    into v_category
+    from public.categories as c
+   where c.id = p_category_id
+     and c.user_id = v_user_id
+   for update;
+
+  if not found then
+    raise exception 'category_not_found' using errcode = 'P0001';
+  end if;
+
+  select count(*)
+    into v_remaining
+    from public.categories as c
+   where c.user_id = v_user_id
+     and c.tipe = v_category.tipe;
+
+  if v_remaining <= 1 then
+    raise exception 'last_category' using errcode = 'P0001';
+  end if;
+
+  select exists (
+    select 1
+    from public.transactions as t
+    where t.user_id = v_user_id
+      and t.tipe = v_category.tipe
+      and t.kategori = v_category.name
+  ) into v_in_use;
+
+  if v_in_use then
+    if p_reassign_to is null or p_reassign_to = p_category_id then
+      raise exception 'category_in_use' using errcode = 'P0001';
+    end if;
+
+    select *
+      into v_target
+      from public.categories as c
+     where c.id = p_reassign_to
+       and c.user_id = v_user_id
+       and c.tipe = v_category.tipe;
+
+    if not found then
+      raise exception 'invalid_reassign_target' using errcode = 'P0001';
+    end if;
+
+    update public.transactions as t
+       set kategori = v_target.name
+     where t.user_id = v_user_id
+       and t.tipe = v_category.tipe
+       and t.kategori = v_category.name;
+
+    get diagnostics v_moved = row_count;
+  end if;
+
+  delete from public.categories as c where c.id = v_category.id;
+
+  return v_moved;
+end;
+$$;
+
+revoke all on function public.create_category(text, text) from public, anon;
+revoke all on function public.rename_category(uuid, text) from public, anon;
+revoke all on function public.delete_category(uuid, uuid) from public, anon;
+grant execute on function public.create_category(text, text) to authenticated;
+grant execute on function public.rename_category(uuid, text) to authenticated;
+grant execute on function public.delete_category(uuid, uuid) to authenticated;
+
 -- Membuat profil otomatis saat pendaftaran akun baru.
 -- Username wajib dikirim lewat options.data.username pada supabase.auth.signUp.
 create or replace function public.handle_new_user_profile()
@@ -157,6 +457,16 @@ begin
 
   insert into public.profiles (user_id, username)
   values (new.id, v_username);
+
+  insert into public.categories (user_id, tipe, name, system_key, sort_order)
+  values
+    (new.id, 'pengeluaran', 'Makanan', 'makanan', 1),
+    (new.id, 'pengeluaran', 'Transport', 'transport', 2),
+    (new.id, 'pengeluaran', 'Belanja', 'belanja', 3),
+    (new.id, 'pengeluaran', 'Tagihan', 'tagihan', 4),
+    (new.id, 'pengeluaran', 'Lainnya', 'lainnya', 5),
+    (new.id, 'pemasukan', 'Gaji', 'gaji', 1),
+    (new.id, 'pemasukan', 'Lainnya', 'lainnya', 2);
 
   return new;
 end;

@@ -18,7 +18,7 @@ export type Transaction = {
   tipe: TransactionType;
   jumlah: number;
   deskripsi: string;
-  kategori: TransactionCategory;
+  kategori: string;
   created_at: string;
 };
 
@@ -27,7 +27,7 @@ export type TransactionDraft = {
   tipe: TransactionType;
   jumlah: number;
   deskripsi: string;
-  kategori: TransactionCategory;
+  kategori: string;
 };
 
 export type Profile = {

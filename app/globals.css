@@ -248,6 +248,14 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
 .edit-form-actions { display: flex; gap: 9px; }
 .edit-form-actions > * { flex: 1; }
 
+/* Category field header and manage link */
+.field-group { display: flex; flex-direction: column; gap: 8px; }
+.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field-label-row > label { display: inline; color: var(--secondary); font-size: 12px; font-weight: 600; }
+.category-manage-link { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--primary); font-size: 10.5px; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; transition: background .2s, border-color .2s, color .2s; }
+.category-manage-link:hover { border-color: var(--accent-line); background: var(--green-bg); }
+.category-manage-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* Telegram settings */
 .content-column { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .telegram-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -479,14 +487,46 @@ code { background: var(--subtle); padding: 2px 5px; border-radius: 4px; font-siz
 .profile-fallback strong { color: var(--ink); overflow-wrap: anywhere; }
 .profile-fallback .export-button { flex: 0 0 auto; white-space: nowrap; }
 .profile-error-panel .profile-note { margin: 12px 0 0; }
+.profile-categories-error { grid-column: 1 / -1; }
+
+/* Categories panel */
+.category-card { scroll-margin-top: 16px; }
+.category-loading { min-height: 110px; font-size: 12px; }
+.category-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.category-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); }
+.category-name { min-width: 0; color: var(--ink); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.category-item-actions { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.category-action-button { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); transition: background .15s, color .15s; }
+.category-action-button:hover:not(:disabled) { color: var(--primary); background: var(--green-bg); }
+.category-action-button.save { color: var(--green); }
+.category-action-button.danger:hover:not(:disabled) { color: var(--red); background: var(--red-bg); }
+.category-action-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.category-action-button .spinner { width: 13px; height: 13px; }
+.category-edit-form { display: flex; align-items: center; gap: 6px; width: 100%; }
+.category-edit-form input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--input-line); border-radius: 8px; background: var(--surface); color: var(--ink); outline: none; font-size: 12.5px; }
+.category-edit-form input:focus, .category-add-form input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(23, 107, 85, .09); }
+.category-add-form { display: flex; gap: 8px; align-items: stretch; margin-top: 4px; }
+.category-add-form input { flex: 1; min-width: 0; min-height: 42px; padding: 10px 12px; border: 1px solid var(--input-line); border-radius: 10px; background: var(--surface); color: var(--ink); outline: none; font-size: 12.5px; }
+.category-add-form input::placeholder { color: var(--placeholder); }
+.category-add-form .export-button { flex: 0 0 auto; }
+.category-delete-box { margin: 0 0 14px; padding: 12px; border: 1px solid var(--red-line); border-radius: 11px; background: var(--red-bg); display: flex; flex-direction: column; gap: 9px; }
+.category-delete-box p { margin: 0; color: var(--red); font-size: 12px; line-height: 1.55; }
+.category-delete-box strong { color: inherit; }
+.category-delete-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.category-delete-controls select { flex: 1 1 140px; min-width: 0; min-height: 38px; padding: 8px 10px; border: 1px solid var(--input-line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 12px; }
+.category-delete-controls .export-button { min-height: 38px; padding: 8px 11px; font-size: 11.5px; }
+.category-card .notice { margin: 12px 0 0; }
 
 @media (max-width: 850px) {
   .profile-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-danger-card { grid-column: auto; }
+  .profile-categories-error { grid-column: auto; }
 }
 
 @media (max-width: 640px) {
   .profile-actions > * { flex-basis: 100%; }
+  .category-add-form, .category-delete-controls { flex-direction: column; align-items: stretch; }
+  .category-add-form .export-button, .category-delete-controls .export-button { width: 100%; }
 }
 
 @media (max-width: 600px) {

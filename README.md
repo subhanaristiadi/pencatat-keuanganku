@@ -7,18 +7,18 @@ Aplikasi web pencatatan pemasukan dan pengeluaran pribadi menggunakan **Next.js,
 - Daftar akun dan login dengan email atau username. Login email diproses langsung oleh Supabase Auth; login username melalui route server `/api/auth/login` sehingga email akun tidak pernah dikirim ke browser. Kata sandi tetap diverifikasi oleh Supabase Auth. Semua alur (daftar, login email, login username, lupa password) dilindungi CAPTCHA Cloudflare Turnstile yang diverifikasi oleh Supabase Auth.
 - Kata sandi baru minimal 8 karakter saat daftar dan reset password. Akun lama dengan kata sandi lebih pendek tetap dapat login; aturan 8 karakter berlaku saat membuat atau mengganti kata sandi.
 - **Username wajib** saat mendaftar: 4–20 karakter, huruf kecil/angka/garis bawah (`_`), diawali huruf, diakhiri huruf/angka, tanpa `__`, unik tanpa membedakan huruf besar/kecil, dan menolak nama cadangan.
-- Halaman **Profil** (`/profil`) untuk mengubah username (dengan verifikasi kata sandi saat ini dan jeda 7 hari), mengatur atau menghapus limit pengeluaran bulanan, serta meminta penghapusan akun melalui email.
+- Halaman **Profil** (`/profil`) untuk mengubah username (dengan verifikasi kata sandi saat ini dan jeda 7 hari), mengatur atau menghapus limit pengeluaran bulanan, mengelola kategori pengeluaran dan pemasukan, serta meminta penghapusan akun melalui email.
 - **Kondisi Keuangan** di dashboard: membandingkan total pengeluaran bulan terpilih dengan limit bulanan — **Aman** (<80%), **Waspada** (80%–100%), **Tidak aman** (>100%), **Belum diatur** (limit kosong), atau **Belum berjalan** (bulan di masa depan).
 - Reset kata sandi melalui tautan aman yang dikirim ke email pengguna.
 - Tambah transaksi pemasukan atau pengeluaran.
-- Kategori tertutup: `Makanan`, `Transport`, `Belanja`, `Tagihan`, `Gaji`, `Lainnya`.
+- Kategori transaksi dapat dipersonalisasi per pengguna untuk **pengeluaran** (default: `Makanan`, `Transport`, `Belanja`, `Tagihan`, `Lainnya`) dan **pemasukan** (default: `Gaji`, `Lainnya`). Kategori dapat ditambah, diganti nama (transaksi lama ikut diperbarui), dan dihapus (transaksi dipindahkan ke kategori lain; minimal satu kategori per tipe). Tombol **Kelola** di samping label Kategori pada form transaksi membuka bagian kategori di halaman profil.
 - Saldo awal bulanan yang dapat diisi manual atau diambil dari saldo akhir bulan sebelumnya.
 - Saldo akhir bulanan dihitung dari saldo awal + pemasukan - pengeluaran.
 - Riwayat transaksi dengan filter tipe, dibagi 10 transaksi per halaman, pengeditan tipe/tanggal/jumlah/deskripsi/kategori, serta penghapusan transaksi.
 - Edit transaksi disimpan langsung ke `public.transactions` melalui operasi Supabase `UPDATE`; setelah berhasil, riwayat dan ringkasan bulanan dimuat ulang.
 - Ekspor laporan keuangan bulanan dalam format Excel (`.xlsx`).
 - **Dashboard Analitik** untuk bulan yang dipilih: tombol di samping **Laporan Bulanan** membuat dashboard HTML mandiri di tab baru (grafik arus kas harian, komposisi kategori, arus kas mingguan, distribusi ukuran transaksi, 10 pengeluaran terbesar, tabel transaksi dan ringkasan harian, serta tombol cetak/PDF). Tema dashboard mengikuti tema aplikasi aktif saat dibuat.
-- **Integrasi Telegram (opsional):** menghubungkan akun Telegram untuk mencatat transaksi lewat chat. Selama terhubung, bot mengirim satu pengingat harian sekitar pukul 18.00 WITA. Pengguna yang belum mencatat bertanggal hari itu mendapat ajakan mencatat; yang sudah mencatat mendapat ucapan terima kasih beserta jumlah transaksinya. Pencatatan dari web dan Telegram sama-sama dihitung.
+- **Integrasi Telegram (opsional):** menghubungkan akun Telegram untuk mencatat transaksi lewat chat. Selama terhubung, bot mengirim satu pengingat harian sekitar pukul 18.00 WITA. Pengguna yang belum mencatat bertanggal hari itu mendapat ajakan mencatat; yang sudah mencatat mendapat ucapan terima kasih beserta jumlah transaksinya. Pencatatan dari web dan Telegram sama-sama dihitung. Bot Telegram saat ini masih memakai daftar kategori tetap (`Makanan`, `Transport`, `Belanja`, `Tagihan`, `Gaji`, `Lainnya`); transaksi dari bot yang memakai nama kategori lama tetap tampil di riwayat dan dapat diedit.
 - Halaman **Kebijakan Privasi**, **Syarat & Ketentuan**, dan **Pusat Bantuan** yang dapat dibuka tanpa login melalui footer aplikasi. Tautan persetujuan juga ditampilkan saat mendaftar akun.
 - Row Level Security (RLS) agar pengguna hanya dapat membaca dan mengelola transaksinya sendiri.
 - Layout responsif untuk desktop dan ponsel.
@@ -81,7 +81,7 @@ Persyaratan: Node.js versi LTS yang kompatibel dengan Next.js dan akun Supabase.
 
 1. Import repository ini ke Vercel.
 2. Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, variabel Telegram, `CRON_SECRET`, dan `NEXT_PUBLIC_TURNSTILE_SITE_KEY` pada Environment Variables Vercel untuk environment yang digunakan (Production, dan Preview bila dipakai). `SUPABASE_SERVICE_ROLE_KEY` dan `CRON_SECRET` hanya boleh disimpan sebagai variabel server, tanpa awalan `NEXT_PUBLIC_`. Aktifkan Turnstile di Supabase Settings → Authentication → Bot and Abuse Protection dengan secret key Cloudflare Turnstile.
-3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.telegram_reminder_deliveries` dan fungsi `public.telegram_claim_reminder` tersedia. Tanpa migrasi ini endpoint pengingat akan mengembalikan error saat dijalankan.
+3. Jalankan ulang `supabase/schema.sql` di Supabase SQL Editor agar tabel `public.categories` beserta RPC kategori, tabel `public.telegram_reminder_deliveries`, dan fungsi `public.telegram_claim_reminder` tersedia. Tanpa migrasi ini perubahan kategori tidak dapat disimpan (dashboard sementara memakai kategori default) dan endpoint pengingat akan mengembalikan error saat dijalankan.
 4. Deploy. Setelah perubahan environment variables, lakukan redeploy.
 5. Pada Supabase Auth URL Configuration, atur **Site URL** ke domain deployment (misalnya `https://pencatat-keuanganku.vercel.app`) dan tambahkan domain yang sama pada **Redirect URLs**. Tambahkan juga `http://localhost:3000/` bila reset password akan diuji secara lokal.
 6. Uji daftar akun dengan username, login dengan email maupun username (termasuk username yang sudah diatur untuk akun lama), **Lupa password**, halaman **Profil** (ganti username dengan kata sandi, jeda 7 hari, simpan/hapus limit bulanan, permintaan hapus akun), **Kondisi Keuangan** di dashboard, tambah transaksi, edit transaksi (tipe pemasukan/pengeluaran, tanggal, jumlah, deskripsi, kategori), refresh untuk memastikan perubahan tetap tersimpan di Supabase, filter bulan, saldo awal manual, pengambilan saldo akhir bulan sebelumnya, saldo akhir, ekspor laporan Excel (`.xlsx`), tombol **Dashboard Analitik** (termasuk bulan tanpa transaksi dan isi lampiran), pengingat harian Telegram, serta akses dari perangkat/browser lain.
@@ -130,10 +130,10 @@ Tabel `public.transactions` memiliki kolom:
 | `tipe` | TEXT | `pemasukan` atau `pengeluaran` |
 | `jumlah` | NUMERIC(14,2) | Harus lebih besar dari 0 |
 | `deskripsi` | TEXT | Wajib diisi, maksimal 500 karakter |
-| `kategori` | TEXT | Salah satu kategori resmi |
+| `kategori` | TEXT | Nama kategori transaksi milik pengguna (lihat `public.categories`) |
 | `created_at` | TIMESTAMPTZ | Waktu pembuatan otomatis |
 
-Database menerapkan constraint untuk tipe, kategori, jumlah, dan deskripsi. RLS membatasi operasi berdasarkan `auth.uid() = user_id`.
+Database menerapkan constraint untuk tipe, jumlah, dan deskripsi. Batasan daftar tetap pada kolom `kategori` dilepas agar kategori buatan pengguna dapat disimpan. RLS membatasi operasi berdasarkan `auth.uid() = user_id`.
 
 Tabel `public.monthly_balances` menyimpan saldo awal per pengguna dan bulan. Saldo akhir tidak disimpan terpisah; nilainya dihitung sebagai saldo awal + total pemasukan - total pengeluaran. Kedua tabel menggunakan Row Level Security.
 
@@ -147,7 +147,21 @@ Tabel `public.profiles` menyimpan data profil per pengguna:
 | `username_changed_at` | TIMESTAMPTZ | Diisi otomatis oleh trigger saat username berubah; dasar jeda 7 hari |
 | `created_at`, `updated_at` | TIMESTAMPTZ | Waktu pembuatan dan pembaruan |
 
-RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `UPDATE` untuk role `authenticated` dibatasi pada kolom `username` dan `monthly_limit`. Trigger `on_auth_user_created_profile` membuat profil saat pendaftaran dan menolak pendaftaran tanpa metadata `username`; trigger `profiles_before_update` menegakkan aturan username dan jeda 7 hari. RPC `is_username_available(text)` hanya mengembalikan boolean untuk cek ketersediaan username tanpa membuka data profil pengguna lain.
+RLS membatasi pengguna hanya dapat membaca dan mengubah profilnya sendiri. Hak `UPDATE` untuk role `authenticated` dibatasi pada kolom `username` dan `monthly_limit`. Trigger `on_auth_user_created_profile` membuat profil beserta kategori default saat pendaftaran dan menolak pendaftaran tanpa metadata `username`; trigger `profiles_before_update` menegakkan aturan username dan jeda 7 hari. RPC `is_username_available(text)` hanya mengembalikan boolean untuk cek ketersediaan username tanpa membuka data profil pengguna lain.
+
+Tabel `public.categories` menyimpan kategori transaksi per pengguna:
+
+| Kolom | Tipe | Aturan |
+|---|---|---|
+| `id` | UUID | Primary key otomatis |
+| `user_id` | UUID | Pemilik kategori; referensi ke `auth.users` dengan cascade delete |
+| `tipe` | TEXT | `pemasukan` atau `pengeluaran` |
+| `name` | TEXT | 1–30 karakter; unik per pengguna per tipe tanpa membedakan huruf besar/kecil |
+| `system_key` | TEXT | Kunci default opsional untuk pemetaan integrasi berikutnya (mis. `makanan`, `gaji`) |
+| `sort_order` | INTEGER | Urutan tampilan kategori |
+| `created_at`, `updated_at` | TIMESTAMPTZ | Waktu pembuatan dan pembaruan |
+
+Pengguna hanya dapat membaca kategori miliknya lewat RLS. Perubahan dilakukan lewat RPC `create_category`, `rename_category` (mengganti nama kategori sekaligus memperbarui transaksi pengguna dengan tipe yang sama), dan `delete_category` (memindahkan transaksi ke kategori tujuan pada tipe yang sama sebelum menghapus; kategori terakhir pada suatu tipe tidak dapat dihapus). Kategori default untuk pengguna baru dibuat oleh trigger pendaftaran; pengguna lama yang belum punya kategori diisi saat `supabase/schema.sql` dijalankan.
 
 Tabel `public.telegram_reminder_deliveries` mencatat klaim pengiriman pengingat harian: `user_id`, `reminder_date` (tanggal WITA), `message_kind` (`nudge` atau `thanks`), `transaction_count`, `status` (`sending`, `sent`, atau `failed`), `claimed_at`, `sent_at`, dan `error_code`. Primary key `(user_id, reminder_date)` mencegah pengiriman ganda. Tabel ini hanya dapat diakses `service_role`; klaim dilakukan lewat RPC `telegram_claim_reminder`.
 
@@ -174,7 +188,7 @@ app/                 UI dashboard, autentikasi, transaksi
 app/api/auth/login/  Route login username (service role di server)
 app/api/telegram/    Route tautan Telegram dan webhook bot
 app/api/cron/telegram-reminder/  Endpoint cron pengingat harian (CRON_SECRET)
-app/profil/          Halaman Profil: username, limit bulanan, permintaan hapus akun
+app/profil/          Halaman Profil: username, limit bulanan, kategori transaksi, permintaan hapus akun
 app/(informasi)/     Halaman Kebijakan Privasi, Syarat & Ketentuan, dan Pusat Bantuan
 app/site-footer.tsx  Footer tautan informasi di seluruh halaman aplikasi
 app/brand-mark.tsx   Mark logo Tunas Koin untuk header

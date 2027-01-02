@@ -33,12 +33,17 @@ import BrandMark from "./brand-mark";
 import SiteFooter from "./site-footer";
 import ThemeToggle from "./theme-toggle";
 import {
-  CATEGORIES,
   Profile,
   Transaction,
-  TransactionCategory,
   TransactionType,
 } from "@/lib/types";
+import {
+  categoryNamesForType,
+  fetchCategories,
+  optionsWithCurrent,
+  pickCategoryForType,
+  type Category,
+} from "@/lib/categories";
 import {
   clampPage,
   getPageWindow,
@@ -207,6 +212,9 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState("");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<{
     totalPemasukan: number;
@@ -221,7 +229,7 @@ export default function Home() {
     tipe: "pengeluaran" as TransactionType,
     jumlah: "",
     deskripsi: "",
-    kategori: "Makanan" as TransactionCategory,
+    kategori: "Makanan",
   });
   const [updatingTransaction, setUpdatingTransaction] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -254,7 +262,7 @@ export default function Home() {
     tipe: "pengeluaran" as TransactionType,
     jumlah: "",
     deskripsi: "",
-    kategori: "Makanan" as TransactionCategory,
+    kategori: "Makanan",
   });
 
   useEffect(() => {
@@ -446,6 +454,61 @@ export default function Home() {
       active = false;
     };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setCategories([]);
+      setCategoriesError("");
+      setCategoriesLoading(false);
+      return;
+    }
+
+    const client = supabase;
+    const userId = session.user.id;
+    let active = true;
+
+    setCategoriesLoading(true);
+
+    fetchCategories(client, userId).then(({ categories: nextCategories, error }) => {
+      if (!active) return;
+
+      if (error) {
+        setCategories([]);
+        setCategoriesError(error);
+      } else {
+        setCategories(nextCategories);
+        setCategoriesError("");
+      }
+
+      setCategoriesLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+
+  useEffect(() => {
+    if (categoriesLoading) return;
+
+    const names = categoryNamesForType(categories, draft.tipe);
+
+    setDraft((current) => {
+      const nextKategori = pickCategoryForType(names, current.kategori);
+      return nextKategori === current.kategori
+        ? current
+        : { ...current, kategori: nextKategori };
+    });
+  }, [categories, categoriesLoading, draft.tipe]);
+
+  const draftCategoryOptions = optionsWithCurrent(
+    categoryNamesForType(categories, draft.tipe),
+    draft.kategori
+  );
+  const editCategoryOptions = optionsWithCurrent(
+    categoryNamesForType(categories, editDraft.tipe),
+    editDraft.kategori
+  );
 
   const income = summary?.totalPemasukan ?? 0;
   const expense = summary?.totalPengeluaran ?? 0;
@@ -849,6 +912,24 @@ export default function Home() {
     }
   }
 
+  function handleDraftTypeChange(nextType: TransactionType) {
+    const names = categoryNamesForType(categories, nextType);
+    setDraft((current) => ({
+      ...current,
+      tipe: nextType,
+      kategori: pickCategoryForType(names, current.kategori),
+    }));
+  }
+
+  function handleEditTypeChange(nextType: TransactionType) {
+    const names = categoryNamesForType(categories, nextType);
+    setEditDraft((current) => ({
+      ...current,
+      tipe: nextType,
+      kategori: pickCategoryForType(names, current.kategori),
+    }));
+  }
+
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -891,7 +972,10 @@ export default function Home() {
         tipe: "pengeluaran",
         jumlah: "",
         deskripsi: "",
-        kategori: "Makanan",
+        kategori: pickCategoryForType(
+          categoryNamesForType(categories, "pengeluaran"),
+          "Makanan"
+        ),
       });
 
       setPage(1);
@@ -1440,16 +1524,7 @@ export default function Home() {
                           ? "selected expense-choice"
                           : ""
                       }
-                      onClick={() =>
-                        setDraft({
-                          ...draft,
-                          tipe: "pengeluaran",
-                          kategori:
-                            draft.kategori === "Gaji"
-                              ? "Makanan"
-                              : draft.kategori,
-                        })
-                      }
+                      onClick={() => handleDraftTypeChange("pengeluaran")}
                     >
                       Pengeluaran
                     </button>
@@ -1461,9 +1536,7 @@ export default function Home() {
                           ? "selected income-choice"
                           : ""
                       }
-                      onClick={() =>
-                        setDraft({ ...draft, tipe: "pemasukan" })
-                      }
+                      onClick={() => handleDraftTypeChange("pemasukan")}
                     >
                       Pemasukan
                     </button>
@@ -1510,24 +1583,40 @@ export default function Home() {
                     />
                   </label>
 
-                  <label>
-                    Kategori
+                  <div className="field-group">
+                    <div className="field-label-row">
+                      <label htmlFor="add-transaction-category">Kategori</label>
+                      <Link
+                        className="category-manage-link"
+                        href={`/profil#kategori-${draft.tipe}`}
+                        title="Kelola kategori di profil"
+                      >
+                        <Pencil size={12} aria-hidden="true" />
+                        Kelola
+                      </Link>
+                    </div>
                     <select
+                      id="add-transaction-category"
                       value={draft.kategori}
                       onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          kategori: e.target.value as TransactionCategory,
-                        })
+                        setDraft({ ...draft, kategori: e.target.value })
                       }
+                      disabled={categoriesLoading}
                     >
-                      {CATEGORIES.map((category) => (
+                      {draftCategoryOptions.map((category) => (
                         <option key={category} value={category}>
                           {category}
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
+
+                  {categoriesError && (
+                    <p className="notice error">
+                      Daftar kategori gagal dimuat: {categoriesError}. Memakai
+                      kategori default.
+                    </p>
+                  )}
 
                   {error && <p className="notice error">{error}</p>}
                   {message && <p className="notice success">{message}</p>}
@@ -1625,16 +1714,7 @@ export default function Home() {
                           ? "selected expense-choice"
                           : ""
                       }
-                      onClick={() =>
-                        setEditDraft({
-                          ...editDraft,
-                          tipe: "pengeluaran",
-                          kategori:
-                            editDraft.kategori === "Gaji"
-                              ? "Makanan"
-                              : editDraft.kategori,
-                        })
-                      }
+                      onClick={() => handleEditTypeChange("pengeluaran")}
                       disabled={updatingTransaction}
                     >
                       Pengeluaran
@@ -1646,9 +1726,7 @@ export default function Home() {
                           ? "selected income-choice"
                           : ""
                       }
-                      onClick={() =>
-                        setEditDraft({ ...editDraft, tipe: "pemasukan" })
-                      }
+                      onClick={() => handleEditTypeChange("pemasukan")}
                       disabled={updatingTransaction}
                     >
                       Pemasukan
@@ -1688,17 +1766,43 @@ export default function Home() {
                     />
                   </label>
 
-                  <label>
-                    Kategori
+                  <div className="field-group">
+                    <div className="field-label-row">
+                      <label htmlFor="edit-transaction-category">Kategori</label>
+                      <Link
+                        className="category-manage-link"
+                        href={`/profil#kategori-${editDraft.tipe}`}
+                        title="Kelola kategori di profil"
+                      >
+                        <Pencil size={12} aria-hidden="true" />
+                        Kelola
+                      </Link>
+                    </div>
                     <select
+                      id="edit-transaction-category"
                       value={editDraft.kategori}
-                      onChange={(event) => setEditDraft({ ...editDraft, kategori: event.target.value as TransactionCategory })}
+                      onChange={(event) =>
+                        setEditDraft({
+                          ...editDraft,
+                          kategori: event.target.value,
+                        })
+                      }
+                      disabled={updatingTransaction || categoriesLoading}
                     >
-                      {CATEGORIES.map((category) => (
-                        <option key={category} value={category}>{category}</option>
+                      {editCategoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
+
+                  {categoriesError && (
+                    <p className="notice error">
+                      Daftar kategori gagal dimuat: {categoriesError}. Memakai
+                      kategori default.
+                    </p>
+                  )}
 
                   {error && <p className="notice error">{error}</p>}
                   <div className="edit-form-actions">

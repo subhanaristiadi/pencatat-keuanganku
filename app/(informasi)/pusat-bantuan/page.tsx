@@ -198,8 +198,12 @@ export default function HelpCenterPage() {
               riwayat sesuai bulan pada tanggal transaksi.
             </p>
             <p>
-              Kategori yang tersedia: Makanan, Transport, Belanja, Tagihan,
-              Gaji, dan Lainnya.
+              Pilihan kategori mengikuti tipe transaksi. Kategori default
+              pengeluaran: Makanan, Transport, Belanja, Tagihan, dan Lainnya.
+              Kategori default pemasukan: Gaji dan Lainnya. Anda dapat
+              menambah, mengganti nama, atau menghapus kategori lewat tombol{" "}
+              <strong>Kelola</strong> di samping label Kategori atau melalui
+              halaman <strong>Profil</strong>.
             </p>
           </FaqItem>
 
@@ -213,9 +217,9 @@ export default function HelpCenterPage() {
             <p>
               Setelah tipe diubah, ringkasan bulanan dan kartu{" "}
               <strong>Kondisi Keuangan</strong> dihitung ulang dari data
-              terbaru. Jika tipe diubah menjadi pengeluaran, kategori{" "}
-              <strong>Gaji</strong> otomatis diganti menjadi{" "}
-              <strong>Makanan</strong>.
+              terbaru. Daftar kategori menyesuaikan tipe yang dipilih. Jika
+              kategori sebelumnya tidak tersedia untuk tipe baru, kategori
+              pertama pada tipe tersebut digunakan.
             </p>
           </FaqItem>
 
