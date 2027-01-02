@@ -1,5 +1,7 @@
 # Data Schema
 
+> Catatan: bagian ini menjelaskan workflow Telegram/n8n yang masih memakai daftar kategori tetap. Pada aplikasi web, kategori transaksi disimpan per pengguna di `public.categories` dan dapat ditambah, diganti nama, atau dihapus (lihat `README.md` dan `docs/web-app-setup.md`).
+
 ## Information Extractor output
 
 | Field | Type shown in workflow schema | Required | Rule |

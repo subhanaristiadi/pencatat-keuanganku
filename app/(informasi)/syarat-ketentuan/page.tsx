@@ -111,11 +111,19 @@ export default function TermsPage() {
           <h2>3. Deskripsi layanan</h2>
           <p>
             Pencatat Keuanganku membantu Anda mencatat pemasukan dan
-            pengeluaran pribadi, menghitung ringkasan bulanan, membuat laporan
-            Excel, menampilkan Dashboard Analitik, menghitung Kondisi Keuangan
+            pengeluaran pribadi, mengelola kategori transaksi pengeluaran dan
+            pemasukan, menghitung ringkasan bulanan, membuat laporan Excel,
+            menampilkan Dashboard Analitik, menghitung Kondisi Keuangan
             berdasarkan limit pengeluaran bulanan yang Anda tetapkan, dan secara
             opsional mencatat transaksi serta menerima pengingat harian melalui
             Telegram selama akun Telegram terhubung.
+          </p>
+          <p>
+            Kategori transaksi dapat ditambah, diganti nama, atau dihapus
+            melalui halaman Profil. Fitur kategori yang dapat disesuaikan
+            berlaku untuk pencatatan melalui aplikasi web. Bot Telegram untuk
+            pencatatan transaksi saat ini masih menggunakan daftar kategori
+            tetap.
           </p>
           <p>
             Aplikasi tidak terhubung langsung ke rekening bank atau dompet
@@ -136,7 +144,8 @@ export default function TermsPage() {
           <ul>
             <li>menggunakan layanan hanya untuk tujuan yang sah;</li>
             <li>
-              memasukkan data yang relevan dan tidak melanggar hak orang lain;
+              memasukkan data transaksi dan nama kategori yang relevan serta
+              tidak melanggar hak orang lain;
             </li>
             <li>
               tidak mengakses akun milik orang lain atau mencoba melewati
@@ -160,11 +169,21 @@ export default function TermsPage() {
         <section className="legal-section" id="data">
           <h2>5. Data dan konten Anda</h2>
           <p>
-            Data transaksi dan isi yang Anda masukkan tetap milik Anda. Anda
-            memberikan izin kepada kami untuk menyimpan, memproses, dan
-            menampilkan data tersebut semata-mata untuk menjalankan layanan
-            sesuai{" "}
+            Data transaksi, daftar kategori transaksi, dan isi lain yang Anda
+            masukkan tetap milik Anda. Anda memberikan izin kepada kami untuk
+            menyimpan, memproses, dan menampilkan data tersebut semata-mata
+            untuk menjalankan layanan sesuai{" "}
             <Link href="/kebijakan-privasi">Kebijakan Privasi</Link>.
+          </p>
+          <p>
+            Anda dapat mengubah daftar kategori melalui halaman Profil. Setiap
+            tipe transaksi harus memiliki minimal satu kategori. Mengganti nama
+            kategori akan memperbarui kategori pada transaksi lama dengan tipe
+            yang sama. Menghapus kategori yang masih dipakai akan memindahkan
+            transaksi terkait ke kategori lain yang Anda pilih, bukan menghapus
+            transaksi tersebut. Anda bertanggung jawab atas nama kategori yang
+            dibuat dan memahami akibat perubahan atau penghapusan kategori
+            terhadap transaksi terkait.
           </p>
           <p>
             Anda bertanggung jawab memastikan bahwa data yang dimasukkan tidak

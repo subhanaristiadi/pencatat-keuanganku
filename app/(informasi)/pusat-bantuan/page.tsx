@@ -9,6 +9,7 @@ import {
   ReceiptText,
   Send,
   ShieldCheck,
+  Tags,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -17,12 +18,13 @@ import { CONTACT_MAILTO, SITE_INFO } from "@/lib/site-info";
 export const metadata: Metadata = {
   title: "Pusat Bantuan | Pencatat Keuanganku",
   description:
-    "Jawaban atas pertanyaan umum tentang akun, transaksi, saldo, laporan, Dashboard Analitik, Telegram, dan privasi di Pencatat Keuanganku.",
+    "Jawaban atas pertanyaan umum tentang akun, transaksi, kategori transaksi, saldo, laporan, Dashboard Analitik, Telegram, dan privasi di Pencatat Keuanganku.",
 };
 
 const TOPICS = [
   { href: "#akun", label: "Akun dan login" },
   { href: "#transaksi", label: "Transaksi" },
+  { href: "#kategori", label: "Kategori transaksi" },
   { href: "#saldo", label: "Saldo" },
   { href: "#laporan", label: "Laporan" },
   { href: "#telegram", label: "Telegram" },
@@ -54,8 +56,8 @@ export default function HelpCenterPage() {
         <p className="eyebrow">PUSAT BANTUAN</p>
         <h1>Ada yang bisa kami bantu?</h1>
         <p className="info-lead">
-          Temukan jawaban atas pertanyaan umum tentang akun, transaksi, saldo,
-          laporan, dan integrasi Telegram.
+          Temukan jawaban atas pertanyaan umum tentang akun, transaksi,
+          kategori transaksi, saldo, laporan, dan integrasi Telegram.
         </p>
         <p className="info-meta">
           Diperbarui:{" "}
@@ -203,7 +205,8 @@ export default function HelpCenterPage() {
               Kategori default pemasukan: Gaji dan Lainnya. Anda dapat
               menambah, mengganti nama, atau menghapus kategori lewat tombol{" "}
               <strong>Kelola</strong> di samping label Kategori atau melalui
-              halaman <strong>Profil</strong>.
+              halaman <strong>Profil</strong>. Lihat bagian{" "}
+              <a href="#kategori">Kategori transaksi</a> untuk detailnya.
             </p>
           </FaqItem>
 
@@ -245,6 +248,106 @@ export default function HelpCenterPage() {
               Tidak. Semua transaksi berasal dari data yang Anda masukkan
               secara manual atau melalui integrasi Telegram. Aplikasi tidak
               terhubung langsung ke rekening bank atau dompet digital.
+            </p>
+          </FaqItem>
+        </section>
+
+        <section
+          className="help-section"
+          id="kategori"
+          aria-labelledby="help-kategori-title"
+        >
+          <div className="help-section-heading">
+            <span className="help-section-icon" aria-hidden="true">
+              <Tags size={18} />
+            </span>
+            <h2 id="help-kategori-title">Kategori transaksi</h2>
+          </div>
+
+          <FaqItem question="Bagaimana cara menambah, mengganti nama, atau menghapus kategori?">
+            <p>
+              Buka halaman <strong>Profil</strong> melalui tautan username di
+              pojok kanan atas aplikasi. Di sana tersedia panel{" "}
+              <strong>Kategori pengeluaran</strong> dan{" "}
+              <strong>Kategori pemasukan</strong>. Anda juga dapat membuka panel
+              yang sesuai dengan menekan tombol <strong>Kelola</strong> di
+              samping label Kategori pada form tambah atau edit transaksi.
+            </p>
+            <p>
+              Untuk menambah, isi kolom <strong>Tambah kategori baru</strong>{" "}
+              lalu tekan <strong>Tambah</strong>. Untuk mengganti nama, tekan
+              ikon pensil pada kategori, ubah namanya, lalu simpan. Untuk
+              menghapus, tekan ikon tempat sampah.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apa saja aturan nama kategori?">
+            <p>
+              Nama kategori wajib diisi, maksimal 30 karakter, dan tidak boleh
+              sama dengan kategori lain pada tipe yang sama tanpa membedakan
+              huruf besar/kecil. Nama yang sama masih boleh digunakan pada tipe
+              yang berbeda, misalnya <strong>Lainnya</strong> untuk pengeluaran
+              dan pemasukan.
+            </p>
+            <p>
+              Kategori default pengeluaran adalah Makanan, Transport, Belanja,
+              Tagihan, dan Lainnya. Kategori default pemasukan adalah Gaji dan
+              Lainnya. Kategori default dapat diubah atau dihapus seperti
+              kategori lain.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apa yang terjadi pada transaksi lama jika kategori diganti nama?">
+            <p>
+              Semua transaksi milik Anda dengan tipe yang sama yang memakai nama
+              kategori lama akan otomatis diperbarui ke nama baru. Transaksi
+              pada tipe lain tidak terpengaruh. Perubahan ini disimpan sekaligus
+              sehingga nama kategori dan transaksi terkait tetap konsisten.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apa yang terjadi jika kategori dihapus?">
+            <p>
+              Jika kategori tidak dipakai transaksi, aplikasi meminta
+              konfirmasi lalu menghapusnya. Jika kategori masih dipakai,
+              aplikasi menampilkan jumlah transaksi yang memakainya dan meminta
+              Anda memilih kategori tujuan pada tipe yang sama. Transaksi
+              tersebut dipindahkan ke kategori tujuan, lalu kategori lama
+              dihapus. Transaksi tidak ikut terhapus.
+            </p>
+            <p>
+              Minimal harus ada satu kategori untuk tiap tipe transaksi. Tombol
+              hapus tidak dapat digunakan pada kategori terakhir; tambahkan
+              kategori lain terlebih dahulu jika ingin menghapusnya.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Mengapa kategori berubah saat tipe transaksi diganti?">
+            <p>
+              Pilihan kategori di form transaksi mengikuti tipe yang dipilih.
+              Saat tipe transaksi diubah, kategori saat ini dipertahankan jika
+              tersedia pada tipe baru. Jika tidak tersedia, kategori pertama
+              pada tipe baru yang digunakan. Anda tetap dapat memilih kategori
+              lain sebelum menyimpan perubahan.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apakah transaksi lama dengan kategori yang sudah diubah atau dihapus masih bisa diedit?">
+            <p>
+              Bisa. Jika transaksi masih memakai nama kategori lama yang tidak
+              ada lagi di daftar Anda, nama tersebut tetap ditampilkan sebagai
+              pilihan saat transaksi diedit sehingga Anda dapat
+              mempertahankannya atau memilih kategori lain yang tersedia.
+            </p>
+          </FaqItem>
+
+          <FaqItem question="Apakah bot Telegram memakai daftar kategori yang saya buat?">
+            <p>
+              Belum. Bot Telegram untuk pencatatan transaksi saat ini masih
+              memakai daftar kategori tetap: Makanan, Transport, Belanja,
+              Tagihan, Gaji, dan Lainnya. Transaksi dari bot tetap tampil di
+              riwayat dan dapat diedit di aplikasi web. Nama kategori lama dari
+              transaksi tersebut tetap tersedia sebagai pilihan saat diedit.
             </p>
           </FaqItem>
         </section>
@@ -468,11 +571,11 @@ export default function HelpCenterPage() {
 
           <FaqItem question="Siapa yang dapat melihat data keuangan saya?">
             <p>
-              Data transaksi Anda dibatasi per akun menggunakan autentikasi dan
-              Row Level Security di Supabase. Jangan bagikan kata sandi atau
-              tautan reset kepada siapa pun. Pengelola hanya mengakses data
-              sebatas yang diperlukan untuk operasi, dukungan, dan keamanan
-              layanan.
+              Data transaksi dan kategori transaksi Anda dibatasi per akun
+              menggunakan autentikasi dan Row Level Security di Supabase.
+              Jangan bagikan kata sandi atau tautan reset kepada siapa pun.
+              Pengelola hanya mengakses data sebatas yang diperlukan untuk
+              operasi, dukungan, dan keamanan layanan.
             </p>
             <p>
               Baca{" "}
@@ -494,10 +597,10 @@ export default function HelpCenterPage() {
             </p>
             <p>
               Setelah terverifikasi, akun beserta data terkait seperti profil,
-              transaksi, saldo bulanan, dan integrasi Telegram akan dihapus.
-              Penghapusan bersifat permanen. Unduh laporan yang Anda perlukan
-              terlebih dahulu. Untuk menghapus satu transaksi saja, gunakan ikon
-              tempat sampah pada riwayat transaksi.
+              kategori transaksi, transaksi, saldo bulanan, dan integrasi
+              Telegram akan dihapus. Penghapusan bersifat permanen. Unduh
+              laporan yang Anda perlukan terlebih dahulu. Untuk menghapus satu
+              transaksi saja, gunakan ikon tempat sampah pada riwayat transaksi.
             </p>
           </FaqItem>
         </section>

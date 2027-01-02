@@ -1,5 +1,7 @@
 # Testing Checklist
 
+> Checklist ini berlaku untuk workflow Telegram/n8n yang masih memakai daftar kategori tetap. Checklist pengujian aplikasi web, termasuk pengelolaan kategori per pengguna, ada di `docs/web-app-setup.md`.
+
 Use a test Telegram chat and test spreadsheet first. Inspect the actual n8n node outputs and resulting sheet rows; workflow completion alone is not sufficient evidence of correct behavior.
 
 ## Transaction parsing

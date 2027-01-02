@@ -76,7 +76,7 @@ Catatan operasional:
 
 - Aplikasi mengirim username saat mendaftar melalui `supabase.auth.signUp({ options: { data: { username } } })`. Akun yang dibuat langsung dari Supabase Dashboard tanpa metadata `username` akan ditolak oleh trigger. Buat akun lewat halaman **Daftar**, atau isi `raw_user_meta_data.username` bila memang perlu membuat lewat Dashboard.
 - Verifikasi kata sandi saat ganti username dilakukan di UI (`signInWithPassword`). Database menegakkan format, keunikan, dan jeda 7 hari, tetapi tidak memeriksa ulang kata sandi pada `UPDATE public.profiles`. Pemilik sesi valid secara teknis masih dapat memanggil API Supabase langsung tanpa kata sandi. Untuk penegakan di server, diperlukan Edge Function.
-- Permintaan hapus akun dari `/profil` hanya membuka draft email ke `SITE_INFO.contactEmail` dengan subjek `Permintaan Hapus Akun: username` (fallback email). Akun tidak terhapus otomatis; verifikasi lalu hapus pengguna di Supabase Auth. Data profil, transaksi, saldo, dan Telegram akan ikut terhapus karena referensi `on delete cascade`.
+- Permintaan hapus akun dari `/profil` hanya membuka draft email ke `SITE_INFO.contactEmail` dengan subjek `Permintaan Hapus Akun: username` (fallback email). Akun tidak terhapus otomatis; verifikasi lalu hapus pengguna di Supabase Auth. Data profil, kategori transaksi, transaksi, saldo, dan Telegram akan ikut terhapus karena referensi `on delete cascade`.
 
 ## 2. Environment lokal
 

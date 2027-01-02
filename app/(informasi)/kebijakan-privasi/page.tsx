@@ -88,9 +88,16 @@ export default function PrivacyPolicyPage() {
               dengan username.
             </li>
             <li>
+              <strong>Data kategori transaksi.</strong> Nama kategori
+              pengeluaran dan pemasukan yang Anda buat atau ubah, tipe
+              kategori, dan urutan tampilannya. Kategori default dibuat
+              otomatis saat pendaftaran atau saat fitur kategori pertama kali
+              tersedia untuk akun lama.
+            </li>
+            <li>
               <strong>Data transaksi.</strong> Tanggal, tipe pemasukan atau
-              pengeluaran, jumlah, deskripsi, kategori, dan waktu transaksi
-              dibuat.
+              pengeluaran, jumlah, deskripsi, kategori yang dipilih, dan waktu
+              transaksi dibuat.
             </li>
             <li>
               <strong>Data saldo bulanan.</strong> Bulan yang dipilih, saldo
@@ -136,9 +143,17 @@ export default function PrivacyPolicyPage() {
               untuk menjalankan layanan yang Anda gunakan.
             </li>
             <li>
+              <strong>Mengelola kategori transaksi.</strong> Menyimpan daftar
+              kategori pengeluaran dan pemasukan milik Anda, menerapkan
+              perubahan nama kategori pada transaksi terkait dengan tipe yang
+              sama, dan memindahkan transaksi ke kategori tujuan saat sebuah
+              kategori dihapus.
+            </li>
+            <li>
               <strong>Menghitung ringkasan dan laporan.</strong> Menyusun
               ringkasan bulanan, laporan Excel, dan Dashboard Analitik
-              berdasarkan data yang Anda masukkan.
+              berdasarkan data yang Anda masukkan, termasuk pengelompokan
+              transaksi per kategori.
             </li>
             <li>
               <strong>Profil dan Kondisi Keuangan.</strong> Menampilkan identitas
@@ -211,10 +226,16 @@ export default function PrivacyPolicyPage() {
         <section className="legal-section" id="penyimpanan">
           <h2>5. Penyimpanan dan penghapusan</h2>
           <p>
-            Data akun, profil, transaksi, dan saldo bulanan disimpan selama akun
-            Anda aktif. Anda dapat menghapus transaksi sendiri kapan saja
-            melalui riwayat transaksi di aplikasi, serta mengubah username dan
-            limit pengeluaran bulanan melalui halaman Profil.
+            Data akun, profil, kategori transaksi, transaksi, dan saldo bulanan
+            disimpan selama akun Anda aktif. Anda dapat menghapus transaksi
+            sendiri kapan saja melalui riwayat transaksi di aplikasi, mengelola
+            kategori transaksi melalui halaman Profil (menambah, mengganti
+            nama, atau menghapus), serta mengubah username dan limit
+            pengeluaran bulanan melalui halaman Profil. Mengganti nama kategori
+            ikut memperbarui kategori pada transaksi lama dengan tipe yang
+            sama. Menghapus kategori yang masih dipakai memindahkan transaksi
+            terkait ke kategori tujuan yang Anda pilih, bukan menghapus
+            transaksi tersebut.
           </p>
           <p>
             Anda dapat memulai permintaan penghapusan akun melalui halaman
@@ -223,9 +244,9 @@ export default function PrivacyPolicyPage() {
             <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Permintaan
             melalui tombol tersebut tidak langsung menghapus akun. Kami dapat
             meminta verifikasi kepemilikan akun sebelum memprosesnya. Setelah
-            terverifikasi, akun dan data terkait seperti profil, transaksi,
-            saldo bulanan, dan integrasi Telegram akan dihapus dari database
-            aplikasi.
+            terverifikasi, akun dan data terkait seperti profil, kategori
+            transaksi, transaksi, saldo bulanan, dan integrasi Telegram akan
+            dihapus dari database aplikasi.
           </p>
           <p>
             Penghapusan dapat memerlukan waktu untuk diproses. Sisa salinan
@@ -265,9 +286,9 @@ export default function PrivacyPolicyPage() {
             </li>
           </ul>
           <p>
-            Anda dapat mengubah data transaksi, saldo awal, username, dan limit
-            pengeluaran bulanan secara langsung di aplikasi. Untuk permintaan
-            lain, hubungi{" "}
+            Anda dapat mengubah data transaksi, saldo awal, username, limit
+            pengeluaran bulanan, serta mengelola kategori transaksi secara
+            langsung di aplikasi. Untuk permintaan lain, hubungi{" "}
             <a href={CONTACT_MAILTO}>{SITE_INFO.contactEmail}</a>. Kami dapat
             memverifikasi identitas sebelum menindaklanjuti permintaan. Hak Anda
             dapat dibatasi oleh ketentuan hukum yang berlaku.
